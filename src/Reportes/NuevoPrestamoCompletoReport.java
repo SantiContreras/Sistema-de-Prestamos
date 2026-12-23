@@ -1,0 +1,7 @@
+package Reportes;
+import Modelo.Cuotaimpresion; import java.awt.Component; import java.io.InputStream; import java.util.*; import net.sf.jasperreports.engine.*; import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource; import net.sf.jasperreports.view.JasperViewer;
+public final class NuevoPrestamoCompletoReport { private NuevoPrestamoCompletoReport(){}
+ public static void mostrar(Component c,String nombre,String apellido,String dni,String tel,String dir,String nro,String fecha,String capital,String total,String cuota,String interes,String interesCuota,String tasa,String cantidad,String forma,String clausula,List<Cuotaimpresion> cuotas)throws Exception{
+  InputStream in=NuevoPrestamoCompletoReport.class.getResourceAsStream("/Reportes/NuevoPrestamoCompleto.jrxml"); if(in==null)throw new IllegalStateException("No se encontró el reporte de nuevo préstamo"); JasperReport r=JasperCompileManager.compileReport(in); Map<String,Object> p=new HashMap<>();
+  p.put("cliente",nombre+" "+apellido);p.put("dni",dni);p.put("telefono",tel);p.put("direccion",dir);p.put("nro",nro);p.put("fecha",fecha);p.put("capital",capital);p.put("total",total);p.put("cuota",cuota);p.put("interes",interes);p.put("interesCuota",interesCuota);p.put("tasa",tasa);p.put("cantidad",cantidad);p.put("forma",forma);p.put("clausula",clausula==null?"":clausula); JasperViewer.viewReport(JasperFillManager.fillReport(r,p,new JRBeanCollectionDataSource(cuotas)),false);
+ }}

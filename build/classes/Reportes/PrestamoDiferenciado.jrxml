@@ -1,0 +1,498 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<jasperReport
+    xmlns="http://jasperreports.sourceforge.net/jasperreports"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+    name="PrestamoDiferenciado"
+    pageWidth="595"
+    pageHeight="842"
+    columnWidth="535"
+    leftMargin="30"
+    rightMargin="30"
+    topMargin="20"
+    bottomMargin="20">
+
+    <!-- ====================================================== -->
+    <!-- PARÁMETROS                                             -->
+    <!-- ====================================================== -->
+
+    <parameter name="numeroPrestamo" class="java.lang.String"/>
+    <parameter name="fechaPrestamo" class="java.lang.String"/>
+
+    <parameter name="cliente" class="java.lang.String"/>
+    <parameter name="dni" class="java.lang.String"/>
+    <parameter name="telefono" class="java.lang.String"/>
+    <parameter name="direccion" class="java.lang.String"/>
+
+    <parameter name="capital" class="java.lang.String"/>
+    <parameter name="porcentajeInteres" class="java.lang.String"/>
+    <parameter name="montoInteres" class="java.lang.String"/>
+    <parameter name="totalPagar" class="java.lang.String"/>
+    <parameter name="formaPago" class="java.lang.String"/>
+    <parameter name="cantidadCuotas" class="java.lang.String"/>
+    <parameter name="valorCuota" class="java.lang.String"/>
+    <parameter name="primerVencimiento" class="java.lang.String"/>
+
+    <parameter name="observaciones" class="java.lang.String"/>
+    <parameter name="logo" class="java.lang.String"/>
+
+    <!-- ====================================================== -->
+    <!-- CAMPOS DEL DATASOURCE                                  -->
+    <!-- ====================================================== -->
+
+    <field name="numero" class="java.lang.String"/>
+    <field name="vencimiento" class="java.lang.String"/>
+    <field name="capital" class="java.lang.String"/>
+    <field name="interes" class="java.lang.String"/>
+    <field name="importeCuota" class="java.lang.String"/>
+    <field name="saldo" class="java.lang.String"/>
+
+    <!-- ====================================================== -->
+    <!-- CABECERA                                               -->
+    <!-- ====================================================== -->
+
+    <title>
+        <band height="95">
+
+            <image scaleImage="RetainShape">
+                <reportElement x="0" y="0" width="65" height="55"/>
+                <imageExpression class="java.lang.String">
+                    <![CDATA[$P{logo}]]>
+                </imageExpression>
+            </image>
+
+            <staticText>
+                <reportElement x="75" y="5" width="300" height="25"/>
+                <textElement>
+                    <font size="20" isBold="true"/>
+                </textElement>
+                <text><![CDATA[ROAL PRÉSTAMOS]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="75" y="32" width="300" height="20"/>
+                <textElement>
+                    <font size="12" isBold="true"/>
+                </textElement>
+                <text><![CDATA[PRÉSTAMO DIFERENCIADO]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="385" y="5" width="70" height="15"/>
+                <textElement textAlignment="Right">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[N.º PRÉSTAMO]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="460" y="4" width="75" height="18"/>
+                <textElement textAlignment="Right">
+                    <font size="11" isBold="true"/>
+                </textElement>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{numeroPrestamo}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="385" y="30" width="70" height="15"/>
+                <textElement textAlignment="Right">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[FECHA]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="460" y="29" width="75" height="18"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{fechaPrestamo}]]>
+                </textFieldExpression>
+            </textField>
+
+            <line>
+                <reportElement x="0" y="68" width="535" height="1"/>
+            </line>
+
+            <staticText>
+                <reportElement x="0" y="76" width="535" height="18"/>
+                <textElement textAlignment="Center">
+                    <font size="12" isBold="true"/>
+                </textElement>
+                <text><![CDATA[COMPROBANTE DE PRÉSTAMO DIFERENCIADO]]></text>
+            </staticText>
+
+        </band>
+    </title>
+
+    <!-- ====================================================== -->
+    <!-- INFORMACIÓN CLIENTE Y PRÉSTAMO                         -->
+    <!-- ====================================================== -->
+
+    <pageHeader>
+        <band height="190">
+
+            <staticText>
+                <reportElement x="0" y="3" width="535" height="18"/>
+                <textElement>
+                    <font size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[DATOS DEL CLIENTE]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="0" y="29" width="55" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Cliente:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="60" y="29" width="200" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{cliente}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="275" y="29" width="40" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[DNI:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="320" y="29" width="215" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{dni}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="0" y="50" width="60" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Teléfono:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="60" y="50" width="200" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{telefono}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="275" y="50" width="65" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Dirección:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="340" y="50" width="195" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{direccion}]]>
+                </textFieldExpression>
+            </textField>
+
+            <line>
+                <reportElement x="0" y="74" width="535" height="1"/>
+            </line>
+
+            <staticText>
+                <reportElement x="0" y="83" width="535" height="18"/>
+                <textElement>
+                    <font size="11" isBold="true"/>
+                </textElement>
+                <text><![CDATA[DATOS DEL PRÉSTAMO]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="0" y="108" width="65" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Capital:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="65" y="108" width="105" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{capital}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="180" y="108" width="55" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Tasa:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="230" y="108" width="80" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{porcentajeInteres}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="320" y="108" width="70" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Interés $:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="390" y="108" width="145" height="15"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{montoInteres}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="0" y="132" width="65" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Total:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="65" y="132" width="105" height="15"/>
+                <textElement>
+                    <font isBold="true"/>
+                </textElement>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{totalPagar}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="180" y="132" width="80" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Forma pago:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="260" y="132" width="80" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{formaPago}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="350" y="132" width="60" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Cuotas:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="410" y="132" width="125" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{cantidadCuotas}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="0" y="156" width="80" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Valor cuota:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="80" y="156" width="100" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{valorCuota}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="205" y="156" width="120" height="15"/>
+                <textElement><font isBold="true"/></textElement>
+                <text><![CDATA[Primer vencimiento:]]></text>
+            </staticText>
+
+            <textField>
+                <reportElement x="325" y="156" width="110" height="15"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{primerVencimiento}]]>
+                </textFieldExpression>
+            </textField>
+
+        </band>
+    </pageHeader>
+
+    <!-- ====================================================== -->
+    <!-- ENCABEZADO CUOTAS                                      -->
+    <!-- ====================================================== -->
+
+    <columnHeader>
+        <band height="31">
+
+            <staticText>
+                <reportElement x="0" y="3" width="40" height="24"/>
+                <textElement textAlignment="Center">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[CUOTA]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="40" y="3" width="90" height="24"/>
+                <textElement textAlignment="Center">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[VENCIMIENTO]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="130" y="3" width="95" height="24"/>
+                <textElement textAlignment="Right">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[CAPITAL]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="225" y="3" width="90" height="24"/>
+                <textElement textAlignment="Right">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[INTERÉS]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="315" y="3" width="110" height="24"/>
+                <textElement textAlignment="Right">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[IMPORTE]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="425" y="3" width="110" height="24"/>
+                <textElement textAlignment="Right">
+                    <font size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[SALDO]]></text>
+            </staticText>
+
+        </band>
+    </columnHeader>
+
+    <!-- ====================================================== -->
+    <!-- DETALLE CUOTAS                                         -->
+    <!-- ====================================================== -->
+
+    <detail>
+        <band height="21">
+
+            <textField>
+                <reportElement x="0" y="1" width="40" height="18"/>
+                <textElement textAlignment="Center"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$F{numero}]]>
+                </textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="40" y="1" width="90" height="18"/>
+                <textElement textAlignment="Center"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$F{vencimiento}]]>
+                </textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="130" y="1" width="95" height="18"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$F{capital}]]>
+                </textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="225" y="1" width="90" height="18"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$F{interes}]]>
+                </textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="315" y="1" width="110" height="18"/>
+                <textElement textAlignment="Right">
+                    <font isBold="true"/>
+                </textElement>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$F{importeCuota}]]>
+                </textFieldExpression>
+            </textField>
+
+            <textField>
+                <reportElement x="425" y="1" width="110" height="18"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$F{saldo}]]>
+                </textFieldExpression>
+            </textField>
+
+        </band>
+    </detail>
+
+    <!-- ====================================================== -->
+    <!-- OBSERVACIONES Y FIRMAS                                 -->
+    <!-- ====================================================== -->
+
+    <summary>
+        <band height="125">
+
+            <line>
+                <reportElement x="0" y="5" width="535" height="1"/>
+            </line>
+
+            <staticText>
+                <reportElement x="0" y="14" width="150" height="18"/>
+                <textElement>
+                    <font size="9" isBold="true"/>
+                </textElement>
+                <text><![CDATA[OBSERVACIONES]]></text>
+            </staticText>
+
+            <textField isStretchWithOverflow="true">
+                <reportElement x="0" y="34" width="535" height="30"/>
+                <textElement>
+                    <font size="9"/>
+                </textElement>
+                <textFieldExpression class="java.lang.String">
+                    <![CDATA[$P{observaciones}]]>
+                </textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="20" y="89" width="190" height="15"/>
+                <textElement textAlignment="Center"/>
+                <text><![CDATA[____________________________]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="325" y="89" width="190" height="15"/>
+                <textElement textAlignment="Center"/>
+                <text><![CDATA[____________________________]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="20" y="106" width="190" height="12"/>
+                <textElement textAlignment="Center">
+                    <font size="8"/>
+                </textElement>
+                <text><![CDATA[Firma del cliente]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="325" y="106" width="190" height="12"/>
+                <textElement textAlignment="Center">
+                    <font size="8"/>
+                </textElement>
+                <text><![CDATA[Firma responsable]]></text>
+            </staticText>
+
+        </band>
+    </summary>
+
+</jasperReport>

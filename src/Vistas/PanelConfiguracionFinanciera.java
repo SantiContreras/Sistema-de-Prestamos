@@ -1,0 +1,418 @@
+package Vistas;
+
+import Modelo.Conexion;
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.RoundRectangle2D;
+import java.math.BigDecimal;
+import java.sql.*;
+import java.time.LocalDate;
+import javax.swing.*;
+import javax.swing.border.*;
+import javax.swing.plaf.basic.BasicComboBoxUI;
+import javax.swing.table.*;
+
+/** Prestamin: panel financiero modernizado, compatible con MariaDB 10.6. */
+public class PanelConfiguracionFinanciera extends JInternalFrame {
+    private static final Color AZUL = new Color(24, 86, 177);
+    private static final Color AZUL_OSCURO = new Color(20, 58, 119);
+    private static final Color FONDO = new Color(243, 247, 253);
+    private static final Color TEXTO = new Color(36, 57, 85);
+    private static final Color SUAVE = new Color(103, 121, 147);
+    private static final Color BORDE = new Color(222, 232, 246);
+    private final DefaultTableModel modelo = new DefaultTableModel(
+        new Object[]{"ID", "Plan", "Tipo", "Estado", "Versión", "Tasa %", "Período", "Método", "Frecuencia", "Cuotas", "Desde"}, 0) {
+        @Override public boolean isCellEditable(int r, int c) { return false; }
+    };
+    private final JTable tabla = new JTable(modelo);
+    private final JTextField txtNombre = new JTextField();
+    private final JTextField txtDescripcion = new JTextField();
+    private final JComboBox<String> cbTipo = new JComboBox<>(new String[]{"NORMAL", "DIFERENCIADO", "BIEN"});
+    private final JComboBox<String> cbFrecuencia = new JComboBox<>(new String[]{"SEMANAL", "MENSUAL"});
+    private final JComboBox<String> cbMetodo = new JComboBox<>(new String[]{"INTERES_SIMPLE_FIJO"});
+    private final JTextField txtTasa = new JTextField("30.00");
+    private final JSpinner spCuotas = new JSpinner(new SpinnerNumberModel(4, 1, 600, 1));
+    private final JLabel estado = new JLabel("Listo para administrar planes");
+    private final JLabel contador = new JLabel("0 planes registrados");
+    private final JLabel seleccion = new JLabel("Ningún plan seleccionado");
+
+    public PanelConfiguracionFinanciera() {
+        super("Configuración financiera | Prestamin", true, true, true, true);
+        setSize(1260, 770);
+        setMinimumSize(new Dimension(970, 620));
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(FONDO);
+        setFrameIcon(new VectorIcon("settings", AZUL, 17));
+        add(encabezado(), BorderLayout.NORTH);
+        add(contenido(), BorderLayout.CENTER);
+        add(pie(), BorderLayout.SOUTH);
+        cargarPlanes();
+    }
+
+    private JPanel encabezado() {
+        JPanel panel = new JPanel(new BorderLayout(12, 0));
+        panel.setBackground(Color.WHITE);
+        panel.setBorder(new CompoundBorder(new MatteBorder(0, 0, 1, 0, BORDE),
+            new EmptyBorder(20, 26, 18, 26)));
+        JPanel titulos = new JPanel(new GridLayout(2, 1, 0, 5));
+        titulos.setOpaque(false);
+        JLabel titulo = new JLabel("Configuración financiera", new VectorIcon("settings", AZUL, 27), SwingConstants.LEFT);
+        titulo.setIconTextGap(12);
+        titulo.setForeground(AZUL_OSCURO);
+        titulo.setFont(new Font("Segoe UI", Font.BOLD, 25));
+        JLabel subtitulo = new JLabel("Administrá planes, tasas y versiones de financiación desde un solo lugar");
+        subtitulo.setForeground(SUAVE);
+        subtitulo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        titulos.add(titulo);
+        titulos.add(subtitulo);
+        panel.add(titulos, BorderLayout.CENTER);
+        JLabel chip = new JLabel("  ENTORNO DE PRUEBAS  ");
+        chip.setOpaque(true);
+        chip.setBackground(new Color(229, 240, 255));
+        chip.setForeground(AZUL);
+        chip.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        chip.setBorder(new EmptyBorder(9, 12, 9, 12));
+        panel.add(chip, BorderLayout.EAST);
+        return panel;
+    }
+
+    private JPanel contenido() {
+        JPanel principal = new JPanel(new BorderLayout(0, 14));
+        principal.setOpaque(false);
+        principal.setBorder(new EmptyBorder(18, 22, 14, 22));
+
+        RoundedPanel tablaCard = new RoundedPanel(Color.WHITE, 16);
+        tablaCard.setLayout(new BorderLayout(0, 12));
+        tablaCard.setBorder(new EmptyBorder(15, 16, 16, 16));
+        JPanel tablaTitulo = new JPanel(new BorderLayout());
+        tablaTitulo.setOpaque(false);
+        JLabel etiqueta = new JLabel("Planes financieros", new VectorIcon("list", AZUL, 18), SwingConstants.LEFT);
+        etiqueta.setIconTextGap(9);
+        etiqueta.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        etiqueta.setForeground(TEXTO);
+        contador.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        contador.setForeground(SUAVE);
+        tablaTitulo.add(etiqueta, BorderLayout.WEST);
+        tablaTitulo.add(contador, BorderLayout.EAST);
+        tablaCard.add(tablaTitulo, BorderLayout.NORTH);
+        configurarTabla();
+        JScrollPane scroll = new JScrollPane(tabla);
+        scroll.setBorder(new LineBorder(BORDE, 1));
+        scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getVerticalScrollBar().setUnitIncrement(18);
+        tablaCard.add(scroll, BorderLayout.CENTER);
+        principal.add(tablaCard, BorderLayout.CENTER);
+
+        RoundedPanel formularioCard = new RoundedPanel(Color.WHITE, 16);
+        formularioCard.setLayout(new BorderLayout(0, 11));
+        formularioCard.setBorder(new EmptyBorder(15, 18, 15, 18));
+        JPanel tituloForm = new JPanel(new BorderLayout());
+        tituloForm.setOpaque(false);
+        JLabel encabezado = new JLabel("Datos del plan", new VectorIcon("edit", AZUL, 18), SwingConstants.LEFT);
+        encabezado.setIconTextGap(9);
+        encabezado.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        encabezado.setForeground(TEXTO);
+        seleccion.setForeground(SUAVE);
+        seleccion.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        tituloForm.add(encabezado, BorderLayout.WEST);
+        tituloForm.add(seleccion, BorderLayout.EAST);
+        formularioCard.add(tituloForm, BorderLayout.NORTH);
+
+        JPanel campos = new JPanel(new GridBagLayout());
+        campos.setOpaque(false);
+        configurarEntrada(txtNombre); configurarEntrada(txtDescripcion);
+        configurarEntrada(txtTasa);
+        configurarCombo(cbTipo); configurarCombo(cbFrecuencia); configurarCombo(cbMetodo);
+        configurarSpinner(spCuotas);
+        agregarCampo(campos, "NOMBRE DEL PLAN", txtNombre, 0, 0, 2);
+        agregarCampo(campos, "DESCRIPCIÓN", txtDescripcion, 0, 2, 2);
+        agregarCampo(campos, "TIPO DE PRODUCTO", cbTipo, 0, 4, 1);
+        agregarCampo(campos, "FRECUENCIA DE COBRO", cbFrecuencia, 0, 5, 1);
+        agregarCampo(campos, "INTERÉS TOTAL (%)", txtTasa, 0, 6, 1);
+        agregarCampo(campos, "CANTIDAD DE CUOTAS", spCuotas, 0, 7, 1);
+        agregarCampo(campos, "MÉTODO DE CÁLCULO", cbMetodo, 0, 8, 2);
+        formularioCard.add(campos, BorderLayout.CENTER);
+
+        JPanel pieFormulario = new JPanel(new BorderLayout(0, 8));
+        pieFormulario.setOpaque(false);
+        JLabel nota = new JLabel("La tasa corresponde al plazo completo, no a una tasa semanal ni mensual.");
+        nota.setFont(new Font("Segoe UI", Font.ITALIC, 12));
+        nota.setForeground(SUAVE);
+        pieFormulario.add(nota, BorderLayout.NORTH);
+        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.LEFT, 9, 0));
+        acciones.setOpaque(false);
+        acciones.add(boton("Crear plan", "plus", AZUL, Color.WHITE, this::crearPlan));
+        acciones.add(boton("Nueva versión", "layers", new Color(35, 133, 110), Color.WHITE, this::nuevaVersion));
+        acciones.add(boton("Activar / desactivar", "power", new Color(239, 245, 253), AZUL_OSCURO, this::cambiarEstado));
+        acciones.add(boton("Actualizar lista", "refresh", new Color(239, 245, 253), AZUL_OSCURO, this::cargarPlanes));
+        pieFormulario.add(acciones, BorderLayout.SOUTH);
+        formularioCard.add(pieFormulario, BorderLayout.SOUTH);
+        principal.add(formularioCard, BorderLayout.SOUTH);
+        return principal;
+    }
+
+    private JPanel pie() {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(AZUL_OSCURO);
+        p.setBorder(new EmptyBorder(10, 23, 10, 23));
+        estado.setForeground(Color.WHITE);
+        estado.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        p.add(estado, BorderLayout.WEST);
+        JLabel firma = new JLabel("PRESTAMIN  |  Configuración financiera");
+        firma.setForeground(new Color(203, 224, 251));
+        firma.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        p.add(firma, BorderLayout.EAST);
+        return p;
+    }
+
+    private void configurarTabla() {
+        tabla.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        tabla.setRowHeight(37);
+        tabla.setShowGrid(false);
+        tabla.setIntercellSpacing(new Dimension(0, 0));
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabla.setSelectionBackground(new Color(219, 234, 255));
+        tabla.setSelectionForeground(AZUL_OSCURO);
+        tabla.setAutoCreateRowSorter(true);
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        tabla.setFillsViewportHeight(true);
+        JTableHeader cabecera = tabla.getTableHeader();
+        cabecera.setReorderingAllowed(false);
+        cabecera.setPreferredSize(new Dimension(0, 39));
+        cabecera.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean foc, int r, int c) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, sel, foc, r, c);
+                l.setOpaque(true); l.setBackground(AZUL); l.setForeground(Color.WHITE);
+                l.setFont(new Font("Segoe UI", Font.BOLD, 12));
+                l.setBorder(new EmptyBorder(0, 10, 0, 4));
+                return l;
+            }
+        });
+        tabla.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean foc, int r, int c) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, sel, foc, r, c);
+                l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                l.setBorder(new EmptyBorder(0, 10, 0, 4));
+                if (!sel) {
+                    l.setBackground(r % 2 == 0 ? Color.WHITE : new Color(245, 249, 255));
+                    l.setForeground(c == 3 ? ("ACTIVO".equals(v) ? new Color(23, 125, 91) : new Color(166, 86, 55)) : TEXTO);
+                } else { l.setBackground(new Color(219, 234, 255)); l.setForeground(AZUL_OSCURO); }
+                return l;
+            }
+        });
+        int[] anchos = {50, 190, 120, 90, 75, 85, 125, 170, 110, 75, 120};
+        for (int i = 0; i < anchos.length; i++) tabla.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
+        tabla.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tabla.getSelectedRow() >= 0) {
+                int row = tabla.convertRowIndexToModel(tabla.getSelectedRow());
+                txtNombre.setText(String.valueOf(modelo.getValueAt(row, 1)));
+                cbTipo.setSelectedItem(modelo.getValueAt(row, 2));
+                if (modelo.getValueAt(row, 5) != null) txtTasa.setText(String.valueOf(modelo.getValueAt(row, 5)));
+                if (modelo.getValueAt(row, 8) != null) cbFrecuencia.setSelectedItem(modelo.getValueAt(row, 8));
+                if (modelo.getValueAt(row, 9) != null) spCuotas.setValue(Integer.parseInt(String.valueOf(modelo.getValueAt(row, 9))));
+                if (modelo.getValueAt(row, 7) != null) cbMetodo.setSelectedItem(modelo.getValueAt(row, 7));
+                seleccion.setText("Plan seleccionado: #" + modelo.getValueAt(row, 0));
+            }
+        });
+    }
+
+    private void agregarCampo(JPanel p, String titulo, JComponent control, int fila, int col, int span) {
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = col; g.gridy = fila * 2; g.gridwidth = span;
+        g.fill = GridBagConstraints.HORIZONTAL; g.weightx = 1;
+        g.insets = new Insets(3, 5, 4, 8);
+        JLabel label = new JLabel(titulo);
+        label.setForeground(new Color(79, 104, 143));
+        label.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        p.add(label, g);
+        g.gridy++; g.insets = new Insets(0, 5, 7, 8);
+        control.setPreferredSize(new Dimension(130, 35));
+        p.add(control, g);
+    }
+
+    private void configurarEntrada(JTextField t) {
+        t.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        t.setForeground(TEXTO); t.setBackground(new Color(251, 253, 255));
+        t.setCaretColor(AZUL);
+        t.setBorder(new CompoundBorder(new LineBorder(BORDE, 1, true), new EmptyBorder(5, 11, 5, 11)));
+    }
+    private void configurarCombo(JComboBox<String> cb) {
+        cb.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        cb.setForeground(TEXTO);
+        cb.setBackground(new Color(251, 253, 255));
+        cb.setFocusable(false);
+        cb.setUI(new BasicComboBoxUI() {
+            @Override protected JButton createArrowButton() {
+                JButton b = new JButton(new VectorIcon("down", AZUL, 12));
+                b.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 8));
+                b.setContentAreaFilled(false); b.setFocusPainted(false);
+                return b;
+            }
+        });
+        cb.setBorder(new LineBorder(BORDE, 1, true));
+    }
+    private void configurarSpinner(JSpinner s) {
+        s.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        s.setBorder(new LineBorder(BORDE, 1, true));
+        if (s.getEditor() instanceof JSpinner.DefaultEditor) {
+            ((JSpinner.DefaultEditor)s.getEditor()).getTextField().setBorder(new EmptyBorder(4, 10, 4, 4));
+        }
+    }
+    private JButton boton(String texto, String icono, Color fondo, Color letra, Runnable accion) {
+        JButton b = new JButton(texto, new VectorIcon(icono, letra, 15)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color bg = getModel().isPressed() ? fondo.darker() : getModel().isRollover() ?
+                    new Color(Math.max(0, fondo.getRed()-9), Math.max(0, fondo.getGreen()-9), Math.max(0, fondo.getBlue()-9)) : fondo;
+                g2.setColor(bg); g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.dispose(); super.paintComponent(g);
+            }
+        };
+        b.setForeground(letra); b.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        b.setIconTextGap(8); b.setFocusPainted(false); b.setContentAreaFilled(false);
+        b.setBorder(new EmptyBorder(10, 15, 10, 15));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.addActionListener(e -> accion.run());
+        return b;
+    }
+    private static class RoundedPanel extends JPanel {
+        private final Color fondo; private final int radio;
+        RoundedPanel(Color fondo, int radio) { this.fondo=fondo; this.radio=radio; setOpaque(false); }
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2=(Graphics2D)g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(fondo); g2.fillRoundRect(0,0,getWidth()-1,getHeight()-1,radio,radio);
+            g2.setColor(BORDE); g2.drawRoundRect(0,0,getWidth()-1,getHeight()-1,radio,radio);
+            g2.dispose(); super.paintComponent(g);
+        }
+    }
+    private static class VectorIcon implements Icon {
+        private final String tipo; private final Color color; private final int size;
+        VectorIcon(String tipo, Color color, int size) {this.tipo=tipo;this.color=color;this.size=size;}
+        @Override public int getIconWidth(){return size;}
+        @Override public int getIconHeight(){return size;}
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D z=(Graphics2D)g.create(); z.translate(x,y); z.scale(size/20.0,size/20.0);
+            z.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            z.setColor(color);z.setStroke(new BasicStroke(2.1f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            switch(tipo) {
+                case "plus": z.drawLine(10,3,10,17);z.drawLine(3,10,17,10);break;
+                case "refresh": z.drawArc(3,3,14,14,35,280);z.drawLine(16,2,17,8);z.drawLine(17,8,11,7);break;
+                case "power": z.drawArc(3,3,14,14,140,260);z.drawLine(10,1,10,11);break;
+                case "layers": z.drawRoundRect(3,2,14,12,2,2);z.drawLine(5,16,15,16);z.drawLine(7,19,13,19);break;
+                case "list": for(int i=4;i<18;i+=6){z.fillOval(2,i,2,2);z.drawLine(7,i+1,18,i+1);}break;
+                case "edit": z.drawRect(3,4,12,13);z.drawLine(8,12,17,3);z.drawLine(7,15,10,14);break;
+                case "down": z.drawLine(4,7,10,13);z.drawLine(10,13,16,7);break;
+                default: z.drawOval(3,3,14,14);z.drawOval(8,8,4,4);z.drawLine(10,0,10,3);z.drawLine(10,17,10,20);z.drawLine(0,10,3,10);z.drawLine(17,10,20,10);
+            }
+            z.dispose();
+        }
+    }
+
+    private Connection conectarPruebas() throws SQLException {
+        Connection c = new Conexion().Conectar();
+        if (c == null) throw new SQLException("No se pudo conectar a MariaDB.");
+        if (!"prestamin_pruebas".equalsIgnoreCase(c.getCatalog())) {
+            String actual = c.getCatalog();
+            c.close();
+            throw new SQLException("Operación bloqueada: conexión a '" + actual + "'. Se requiere prestamin_pruebas.");
+        }
+        return c;
+    }
+    private void cargarPlanes() {
+        String sql = "SELECT p.id_plan,p.nombre,p.tipo_producto,p.activo,v.numero_version,v.tasa_porcentaje,"+
+            "v.periodo_tasa,v.metodo_calculo,v.frecuencia_pago,v.cantidad_cuotas,v.vigencia_desde " +
+            "FROM plan_financiacion p LEFT JOIN plan_financiacion_version v ON v.id_version=("+
+            "SELECT v2.id_version FROM plan_financiacion_version v2 WHERE v2.id_plan=p.id_plan " +
+            "ORDER BY v2.numero_version DESC LIMIT 1) ORDER BY p.id_plan";
+        try (Connection c = conectarPruebas(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            modelo.setRowCount(0);
+            seleccion.setText("Ningún plan seleccionado");
+            while (rs.next()) modelo.addRow(new Object[]{rs.getInt(1),rs.getString(2),rs.getString(3),
+                rs.getBoolean(4) ? "ACTIVO" : "INACTIVO",rs.getObject(5),rs.getObject(6),
+                rs.getString(7),rs.getString(8),rs.getString(9),rs.getObject(10),rs.getDate(11)});
+            estado.setText("Planes encontrados: " + modelo.getRowCount() + "  |  Base: prestamin_pruebas");
+            contador.setText(modelo.getRowCount() + " planes registrados");
+        } catch (SQLException e) { error(e); }
+    }
+    private BigDecimal tasaValida() {
+        BigDecimal tasa = new BigDecimal(txtTasa.getText().trim().replace(',', '.'));
+        if (tasa.signum() < 0 || tasa.compareTo(new BigDecimal("10000")) > 0)
+            throw new IllegalArgumentException("La tasa debe estar entre 0 y 10000 %.");
+        return tasa;
+    }
+    private int seleccionado() {
+        int r = tabla.getSelectedRow();
+        if (r < 0) throw new IllegalArgumentException("Seleccioná un plan de la tabla.");
+        return Integer.parseInt(String.valueOf(modelo.getValueAt(tabla.convertRowIndexToModel(r), 0)));
+    }
+    private void crearPlan() {
+        try {
+            String nombre = txtNombre.getText().trim();
+            if (nombre.isEmpty()) throw new IllegalArgumentException("Ingresá el nombre del plan.");
+            BigDecimal tasa = tasaValida();
+            try (Connection c = conectarPruebas()) {
+                c.setAutoCommit(false);
+                try {
+                    int id;
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO plan_financiacion(nombre,descripcion,tipo_producto,activo) VALUES(?,?,?,1)", Statement.RETURN_GENERATED_KEYS)) {
+                        ps.setString(1,nombre); ps.setString(2,txtDescripcion.getText().trim());
+                        ps.setString(3,String.valueOf(cbTipo.getSelectedItem())); ps.executeUpdate();
+                        try (ResultSet rs = ps.getGeneratedKeys()) {
+                            if (!rs.next()) throw new SQLException("No se obtuvo ID del plan.");
+                            id = rs.getInt(1);
+                        }
+                    }
+                    insertarVersion(c,id,1,tasa);
+                    c.commit();
+                } catch (Exception e) { c.rollback(); throw e; }
+            }
+            cargarPlanes(); JOptionPane.showMessageDialog(this,"Plan creado correctamente.");
+        } catch (Exception e) { error(e); }
+    }
+    private void insertarVersion(Connection c,int id,int numero,BigDecimal tasa) throws SQLException {
+        String sql = "INSERT INTO plan_financiacion_version(id_plan,numero_version,tasa_porcentaje,periodo_tasa,metodo_calculo,frecuencia_pago,cantidad_cuotas,vigencia_desde) VALUES(?, ?, ?, 'TOTAL_PLAZO', ?, ?, ?, ?)";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1,id); ps.setInt(2,numero); ps.setBigDecimal(3,tasa);
+            ps.setString(4,String.valueOf(cbMetodo.getSelectedItem()));
+            ps.setString(5,String.valueOf(cbFrecuencia.getSelectedItem()));
+            ps.setInt(6,(Integer)spCuotas.getValue()); ps.setDate(7,Date.valueOf(LocalDate.now()));
+            ps.executeUpdate();
+        }
+    }
+    private void nuevaVersion() {
+        try {
+            int id = seleccionado(); BigDecimal tasa = tasaValida();
+            int ok = JOptionPane.showConfirmDialog(this,"¿Crear una nueva versión para el plan #"+id+"?\nLas versiones anteriores se conservarán.","Confirmar",JOptionPane.YES_NO_OPTION);
+            if (ok != JOptionPane.YES_OPTION) return;
+            try (Connection c = conectarPruebas()) {
+                c.setAutoCommit(false);
+                try {
+                    int siguiente;
+                    try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(MAX(numero_version),0)+1 FROM plan_financiacion_version WHERE id_plan=? FOR UPDATE")) {
+                        ps.setInt(1,id);
+                        try (ResultSet rs = ps.executeQuery()) { rs.next(); siguiente=rs.getInt(1); }
+                    }
+                    insertarVersion(c,id,siguiente,tasa);
+                    c.commit();
+                } catch (Exception e) { c.rollback(); throw e; }
+            }
+            cargarPlanes(); JOptionPane.showMessageDialog(this,"Nueva versión registrada.");
+        } catch (Exception e) { error(e); }
+    }
+    private void cambiarEstado() {
+        try {
+            int id = seleccionado();
+            try (Connection c = conectarPruebas(); PreparedStatement ps = c.prepareStatement("UPDATE plan_financiacion SET activo=NOT activo WHERE id_plan=?")) {
+                ps.setInt(1,id); ps.executeUpdate();
+            }
+            cargarPlanes();
+        } catch (Exception e) { error(e); }
+    }
+    private void error(Exception e) {
+        estado.setText("Error: " + e.getMessage());
+        JOptionPane.showMessageDialog(this,e.getMessage(),"Configuración financiera",JOptionPane.ERROR_MESSAGE);
+    }
+}

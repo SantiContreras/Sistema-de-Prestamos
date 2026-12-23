@@ -1,0 +1,140 @@
+package ServicioV2;
+import Config.ConexionV2;
+import java.math.BigDecimal;
+import java.sql.*;
+import java.time.LocalDate;
+import java.util.*;
+/** API nueva, opt-in. No altera las cobranzas legacy ni ejecuta cierres. */
+public final class CobranzaMixtaV2 {
+ private final MoraMixtaServiceV2 mora=new MoraMixtaServiceV2();
+ public static final class Vista {
+  public final int idPrestamo;public final BigDecimal cuota,mora,total;
+  Vista(int id,BigDecimal c,BigDecimal m){idPrestamo=id;cuota=c;mora=m;total=c.add(m);}
+ }
+ private static final class Fila {
+  int id;BigDecimal saldo;String prioridad;
+  Fila(int id,BigDecimal saldo,String prioridad){this.id=id;this.saldo=saldo;this.prioridad=prioridad;}
+ }
+ public Vista simular(int prestamo,LocalDate fecha) throws SQLException {
+  validar(prestamo,fecha);
+  try(Connection c=ConexionV2.obtenerConexion()){
+   BigDecimal sc=BigDecimal.ZERO,sm=BigDecimal.ZERO;
+   for(Fila f:cuotas(c,prestamo,false)){
+    var e=mora.consultar(c,f.id,fecha);sc=sc.add(f.saldo);sm=sm.add(e.moraPendiente).add(e.moraPorDevengar);
+   }
+   return new Vista(prestamo,sc,sm);
+  }
+ }
+ public long cobrar(int prestamo,BigDecimal importe,String referencia,LocalDate fecha) throws SQLException {
+  return cobrarInterno(prestamo,0,importe,referencia,fecha);
+ }
+ /** Cobro exclusivamente de la cuota elegida, incluyendo su mora pendiente. */
+ public long cobrarCuota(int idCuota,BigDecimal importe,String referencia,LocalDate fecha) throws SQLException {
+  if(idCuota<=0)throw new IllegalArgumentException("Cuota invalida");
+  try(Connection c=ConexionV2.obtenerConexion();PreparedStatement ps=c.prepareStatement("SELECT id_prestamo FROM cuota WHERE id_cuota=?")){
+   ps.setInt(1,idCuota);try(ResultSet rs=ps.executeQuery()){
+    if(!rs.next())throw new SQLException("Cuota inexistente");
+    return cobrarInterno(rs.getInt(1),idCuota,importe,referencia,fecha);
+   }
+  }
+ }
+ public Vista simularCuota(int idCuota,LocalDate fecha) throws SQLException {
+  if(idCuota<=0||fecha==null)throw new IllegalArgumentException("Cuota o fecha invalida");
+  try(Connection c=ConexionV2.obtenerConexion();PreparedStatement ps=c.prepareStatement("SELECT id_prestamo,saldocuota FROM cuota WHERE id_cuota=?")){
+   ps.setInt(1,idCuota);try(ResultSet rs=ps.executeQuery()){
+    if(!rs.next())throw new SQLException("Cuota inexistente");
+    int prestamo=rs.getInt(1);BigDecimal saldo=rs.getBigDecimal(2);
+    var e=mora.consultar(c,idCuota,fecha);
+    return new Vista(prestamo,saldo,e.moraPendiente.add(e.moraPorDevengar));
+   }
+  }
+ }
+ private long cobrarInterno(int prestamo,int cuotaElegida,BigDecimal importe,String referencia,LocalDate fecha) throws SQLException {
+  validar(prestamo,fecha);
+  if(!LocalDate.now().equals(fecha))throw new SQLException("Cobro mixto solo admite fecha de hoy; evitar fechas retroactivas/futuras");
+  if(importe==null||importe.signum()<=0||importe.scale()>2)throw new IllegalArgumentException("Importe invalido");
+  if(referencia==null||referencia.isBlank()||referencia.length()>100)throw new IllegalArgumentException("Referencia invalida");
+  try(Connection c=ConexionV2.obtenerConexion()){
+   c.setAutoCommit(false);
+   try{
+    int cliente;
+    try(PreparedStatement ps=c.prepareStatement("SELECT id_cliente,estado_prestamo FROM prestamo WHERE id_prestamo=? FOR UPDATE")){
+     ps.setInt(1,prestamo);try(ResultSet rs=ps.executeQuery()){
+      if(!rs.next())throw new SQLException("Prestamo inexistente");
+      if(!"VIGENTE".equalsIgnoreCase(rs.getString(2)))throw new SQLException("El prestamo no esta vigente");
+      cliente=rs.getInt(1);
+     }
+    }
+    try(PreparedStatement ps=c.prepareStatement("SELECT id_pago,id_cliente,importe,estado FROM pago WHERE referencia_operacion=?")){
+     ps.setString(1,referencia);try(ResultSet rs=ps.executeQuery()){
+      if(rs.next()){
+       if(rs.getInt("id_cliente")!=cliente||rs.getBigDecimal("importe").compareTo(importe)!=0||!"CONFIRMADO".equals(rs.getString("estado"))||!pagoDelPrestamo(c,rs.getLong("id_pago"),prestamo)
+          ||(cuotaElegida>0 && !pagoSoloCuota(c,rs.getLong("id_pago"),cuotaElegida)))throw new SQLException("Referencia usada para otra operacion");
+       long id=rs.getLong("id_pago");c.rollback();return id;
+      }
+     }
+    }
+    List<Fila> filas=cuotas(c,prestamo,true);List<DistribuidorPagoMoraV2.Cuota> saldos=new ArrayList<>();
+    for(Fila f:filas){
+     if(cuotaElegida>0 && f.id!=cuotaElegida)continue;
+     mora.devengar(c,f.id,fecha);
+     var e=mora.consultar(c,f.id,fecha);
+     if(f.saldo.signum()>0||e.moraPendiente.signum()>0)saldos.add(new DistribuidorPagoMoraV2.Cuota(f.id,f.saldo,e.moraPendiente,f.prioridad));
+    }
+    if(saldos.isEmpty())throw new SQLException("No hay deuda exigible para cobrar");
+    List<DistribuidorPagoMoraV2.Aplicacion> aplicaciones;
+    try{aplicaciones=DistribuidorPagoMoraV2.distribuir(saldos,importe);}catch(IllegalArgumentException ex){throw new SQLException(ex.getMessage(),ex);}
+    long pago;
+    try(PreparedStatement ps=c.prepareStatement("INSERT INTO pago(id_cliente,importe,estado,referencia_operacion,observaciones,origen) VALUES (?,?,'CONFIRMADO',?,'Cobro mixto cuota y mora','V2')",Statement.RETURN_GENERATED_KEYS)){
+     ps.setInt(1,cliente);ps.setBigDecimal(2,importe);ps.setString(3,referencia);ps.executeUpdate();
+     try(ResultSet rs=ps.getGeneratedKeys()){if(!rs.next())throw new SQLException("Pago sin ID");pago=rs.getLong(1);}
+    }
+    for(var a:aplicaciones){
+     if(a.cuota.signum()>0){
+      try(PreparedStatement ps=c.prepareStatement("INSERT INTO pago_aplicacion(id_pago,id_cuota,importe,componente) VALUES (?,?,?,'CUOTA')")){
+       ps.setLong(1,pago);ps.setInt(2,a.idCuota);ps.setBigDecimal(3,a.cuota);ps.executeUpdate();
+      }
+      try(PreparedStatement ps=c.prepareStatement("UPDATE cuota SET abonado=abonado+?,saldocuota=saldocuota-?,estado_cuota=CASE WHEN saldocuota <= 0 THEN 'PAGADA' ELSE 'PARCIAL' END WHERE id_cuota=? AND saldocuota>=?")){
+       ps.setBigDecimal(1,a.cuota);ps.setBigDecimal(2,a.cuota);ps.setInt(3,a.idCuota);ps.setBigDecimal(4,a.cuota);
+       if(ps.executeUpdate()!=1)throw new SQLException("No se pudo actualizar cuota "+a.idCuota);
+      }
+     }
+     if(a.mora.signum()>0){
+      try(PreparedStatement ps=c.prepareStatement("INSERT INTO mora_movimiento(id_cuota,id_pago,tipo,importe,fecha_valor,referencia,observaciones) VALUES (?,?,'COBRO',?,?,?,'Cobro mixto V2')")){
+       ps.setInt(1,a.idCuota);ps.setLong(2,pago);ps.setBigDecimal(3,a.mora);ps.setDate(4,java.sql.Date.valueOf(fecha));ps.setString(5,"MORA-COB-"+pago+"-"+a.idCuota);ps.executeUpdate();
+      }
+     }
+    }
+    try(PreparedStatement ps=c.prepareStatement("INSERT INTO movimiento_financiero(id_prestamo,id_pago,tipo,importe,detalle) VALUES (?,?,'COBRO_DISTRIBUIDO',?,'Cobro mixto con mora')")){
+     ps.setInt(1,prestamo);ps.setLong(2,pago);ps.setBigDecimal(3,importe);ps.executeUpdate();
+    }
+    new CierreCreditoServiceV2().conciliar(c,prestamo,pago);
+    c.commit();return pago;
+   }catch(SQLException|RuntimeException ex){c.rollback();throw ex;}finally{c.setAutoCommit(true);}
+  }
+ }
+ private static boolean pagoSoloCuota(Connection c,long pago,int cuota) throws SQLException {
+  String sql="SELECT COUNT(*) total, SUM(CASE WHEN id_cuota=? THEN 1 ELSE 0 END) propios FROM (SELECT id_cuota FROM pago_aplicacion WHERE id_pago=? UNION SELECT id_cuota FROM mora_movimiento WHERE id_pago=? AND tipo='COBRO') t";
+  try(PreparedStatement ps=c.prepareStatement(sql)){
+   ps.setInt(1,cuota);ps.setLong(2,pago);ps.setLong(3,pago);
+   try(ResultSet rs=ps.executeQuery()){rs.next();return rs.getInt(1)==1&&rs.getInt(2)==1;}
+  }
+ }
+ private static boolean pagoDelPrestamo(Connection c,long pago,int prestamo) throws SQLException {
+  String q="SELECT COUNT(*) total, SUM(CASE WHEN id_prestamo=? THEN 1 ELSE 0 END) propios FROM (SELECT DISTINCT c.id_prestamo FROM pago_aplicacion a JOIN cuota c ON c.id_cuota=a.id_cuota WHERE a.id_pago=? UNION SELECT DISTINCT c.id_prestamo FROM mora_movimiento m JOIN cuota c ON c.id_cuota=m.id_cuota WHERE m.id_pago=?) t";
+  try(PreparedStatement ps=c.prepareStatement(q)){
+   ps.setInt(1,prestamo);ps.setLong(2,pago);ps.setLong(3,pago);
+   try(ResultSet rs=ps.executeQuery()){rs.next();return rs.getInt(1)==1&&rs.getInt(2)==1;}
+  }
+ }
+ private static void validar(int p,LocalDate f){if(p<=0||f==null)throw new IllegalArgumentException("Prestamo o fecha invalida");}
+ private static List<Fila> cuotas(Connection c,int prestamo,boolean bloquear) throws SQLException {
+  String sql="SELECT c.id_cuota,c.saldocuota,v.mora_orden_cobro FROM cuota c JOIN prestamo_condicion pc ON pc.id_prestamo=c.id_prestamo JOIN plan_financiacion_version v ON v.id_version=pc.id_version WHERE c.id_prestamo=? ORDER BY c.id_cuota"+(bloquear?" FOR UPDATE":"");
+  List<Fila> out=new ArrayList<>();try(PreparedStatement ps=c.prepareStatement(sql)){
+   ps.setInt(1,prestamo);try(ResultSet rs=ps.executeQuery()){
+    while(rs.next())out.add(new Fila(rs.getInt(1),rs.getBigDecimal(2),rs.getString(3)));
+   }
+  }
+  if(out.isEmpty())throw new SQLException("Prestamo sin cuotas o sin condicion contractual V2");return out;
+ }
+}

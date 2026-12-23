@@ -1,0 +1,471 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="ComprobantePagoV2" pageWidth="595" pageHeight="842" columnWidth="535" leftMargin="30" rightMargin="30" topMargin="22" bottomMargin="22" uuid="02e58077-e854-4531-92fe-2d99756779ed" whenNoDataType="NoPages">
+  <parameter name="BIEN_FINANCIADO" class="java.lang.String"/><parameter name="ID_PAGO" class="java.lang.String"/>
+  <parameter name="CLIENTE" class="java.lang.String"/>
+  <parameter name="DNI" class="java.lang.String"/>
+  <parameter name="REFERENCIA" class="java.lang.String"/>
+  <parameter name="TOTAL" class="java.lang.String"/>
+  <parameter name="FECHA_PAGO" class="java.lang.String"/>
+  <parameter name="HORA_PAGO" class="java.lang.String"/>
+  <parameter name="ID_CLIENTE" class="java.lang.String"/>
+  <parameter name="CAPITAL_ORIGINAL" class="java.lang.String"/>
+  <parameter name="CUOTAS_TOTALES" class="java.lang.String"/>
+  <parameter name="CUOTAS_PAGADAS" class="java.lang.String"/>
+  <parameter name="SALDO_TOTAL" class="java.lang.String"/>
+  <parameter name="PROXIMO_VENCIMIENTO" class="java.lang.String"/>
+  <parameter name="PROXIMA_CUOTA" class="java.lang.String"/>
+  <parameter name="IMPORTE_PROXIMA_CUOTA" class="java.lang.String"/>
+  <parameter name="PORCENTAJE_PAGADO" class="java.lang.String"/>
+  <parameter name="OPERADOR" class="java.lang.String"/>
+  <parameter name="PRESTAMO_ID" class="java.lang.String"/><field name="prestamo" class="java.lang.String"/>
+  <field name="cuota" class="java.lang.String"/>
+  <field name="importeCuota" class="java.lang.String"/>
+  <field name="aplicado" class="java.lang.String"/>
+  <field name="saldoCuota" class="java.lang.String"/>
+  <field name="saldoPrestamo" class="java.lang.String"/>
+  <field name="vencimiento" class="java.lang.String"/>
+  <field name="concepto" class="java.lang.String"/><title>
+    <band height="310">
+      <rectangle>
+        <reportElement x="0" y="0" width="535" height="93" uuid="81f0cffd-c68d-43b9-abb0-cd8161124d91" mode="Opaque" backcolor="#102E51"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#102E51"/>
+        </graphicElement>
+      </rectangle>
+      <rectangle>
+        <reportElement x="0" y="91" width="535" height="3" uuid="648d285f-a0b1-4663-bc66-6876c4ff68a1" mode="Opaque" backcolor="#2082D0"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#2082D0"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="18" y="11" width="278" height="34" uuid="ef741319-e189-4740-98da-416a39dd936a" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="22" isBold="true"/>
+        </textElement>
+        <text>PRESTAMIN V2</text>
+      </staticText>
+      <staticText>
+        <reportElement x="19" y="47" width="270" height="16" uuid="c8708624-5799-4738-a82b-3b76651e90e3" forecolor="#CFDFF2"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="9" isBold="false"/>
+        </textElement>
+        <text>GESTIÓN FINANCIERA</text>
+      </staticText>
+      <line>
+        <reportElement x="295" y="16" width="0" height="61" uuid="b7f79dd7-d994-4311-bb0d-2d090395f99e"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#B7CEE8"/>
+        </graphicElement>
+      </line>
+      <staticText>
+        <reportElement x="307" y="12" width="218" height="22" uuid="b17d327d-00d4-4459-8ba2-1162e2650853" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <text>COMPROBANTE DE COBRO</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="307" y="36" width="215" height="18" uuid="9ce3de2f-d3c0-458f-bf4b-df813b37dfc9" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <textFieldExpression>"N.º " + ($P{ID_PAGO} == null || $P{ID_PAGO}.trim().isEmpty() ? "—" : $P{ID_PAGO})</textFieldExpression>
+      </textField>
+      <textField isBlankWhenNull="true">
+        <reportElement x="307" y="56" width="215" height="16" uuid="9a8aa2d4-ca79-4649-8eaf-965a7d02276e" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <textFieldExpression>"Fecha: " + ($P{FECHA_PAGO} == null || $P{FECHA_PAGO}.trim().isEmpty() ? "—" : $P{FECHA_PAGO}) + "   |   Hora: " + ($P{HORA_PAGO} == null || $P{HORA_PAGO}.trim().isEmpty() ? "—" : $P{HORA_PAGO})</textFieldExpression>
+      </textField>
+      <textField isBlankWhenNull="true">
+        <reportElement x="307" y="74" width="216" height="14" uuid="4b920dcc-9795-4064-b586-2a282a8f0fd3" forecolor="#D7E7FA"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="6" isBold="false"/>
+        </textElement>
+        <textFieldExpression>"Ref.: " + ($P{REFERENCIA} == null || $P{REFERENCIA}.trim().isEmpty() ? "—" : $P{REFERENCIA})</textFieldExpression>
+      </textField>
+      <rectangle>
+        <reportElement x="0" y="106" width="535" height="25" uuid="a15bd037-158f-42ab-bfa5-ca8c0d662257" mode="Opaque" backcolor="#E9F2FC"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#E9F2FC"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="12" y="109" width="510" height="18" uuid="cda3521c-6850-46d6-ae7a-1d1d180daa24" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <text>DATOS DEL CLIENTE</text>
+      </staticText>
+      <staticText>
+        <reportElement x="12" y="137" width="225" height="13" uuid="8a7c7fd7-b28f-4b3e-96aa-c2030377e4c9" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>NOMBRE Y APELLIDO</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="12" y="150" width="250" height="22" uuid="92962b70-cec2-43ff-aad0-790e4652140f" forecolor="#14365E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{CLIENTE} == null || $P{CLIENTE}.trim().isEmpty() ? "—" : $P{CLIENTE})</textFieldExpression>
+      </textField>
+      <line>
+        <reportElement x="265" y="137" width="0" height="55" uuid="c4034299-09bb-498a-9fd7-7e2ca97ce262"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#D6E3F2"/>
+        </graphicElement>
+      </line>
+      <staticText>
+        <reportElement x="282" y="137" width="230" height="13" uuid="5481c959-27ae-441a-9712-1c89d151950e" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>DOCUMENTO / DNI</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="282" y="150" width="235" height="22" uuid="09c3d93b-9260-409c-bc11-6c23652d8e66" forecolor="#14365E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{DNI} == null || $P{DNI}.trim().isEmpty() ? "—" : $P{DNI})</textFieldExpression>
+      </textField>
+      <line>
+        <reportElement x="0" y="192" width="535" height="0" uuid="9c9cd010-d139-4de7-8583-6dd225cd220c"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#D6E3F2"/>
+        </graphicElement>
+      </line>
+      <rectangle>
+        <reportElement x="0" y="202" width="535" height="25" uuid="2cfe8c74-98de-4857-b0d1-4981c0a5aa18" mode="Opaque" backcolor="#E9F2FC"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#E9F2FC"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="12" y="205" width="510" height="18" uuid="567b2f28-428d-4adb-af73-5a60f4163b96" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <text>DATOS DEL PRÉSTAMO</text>
+      </staticText>
+      <staticText>
+        <reportElement x="12" y="231" width="115" height="13" uuid="0289f9f9-d866-4031-ba0b-9127a185f8e1" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>PRÉSTAMO</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="12" y="244" width="95" height="17" uuid="b8b48d7d-970e-47e3-ac4a-67dccfc89f19" forecolor="#14365E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <textFieldExpression>$P{PRESTAMO_ID} == null ? "—" : $P{PRESTAMO_ID}</textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement x="124" y="231" width="135" height="13" uuid="b7337b70-ec68-4174-b22f-5faabb090648" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>CAPITAL ORIGINAL</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="124" y="244" width="135" height="17" uuid="b21a34c2-04e6-4438-a61b-00bdefac30af" forecolor="#14365E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{CAPITAL_ORIGINAL} == null || $P{CAPITAL_ORIGINAL}.trim().isEmpty() ? "—" : $P{CAPITAL_ORIGINAL})</textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement x="280" y="231" width="115" height="13" uuid="0320c98a-30a6-4708-89ac-bfb048a44f85" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>CUOTAS TOTALES</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="280" y="244" width="105" height="17" uuid="e8df7cf2-ed95-49bb-896c-c33f7f706e65" forecolor="#14365E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{CUOTAS_TOTALES} == null || $P{CUOTAS_TOTALES}.trim().isEmpty() ? "—" : $P{CUOTAS_TOTALES})</textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement x="408" y="231" width="115" height="13" uuid="a38c25fe-e056-4868-b73f-527e951e84b4" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>CUOTAS PAGADAS</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="408" y="244" width="110" height="17" uuid="b7a3d5c7-2c52-47a7-b174-7a6c3c93d48e" forecolor="#14365E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{CUOTAS_PAGADAS} == null || $P{CUOTAS_PAGADAS}.trim().isEmpty() ? "—" : $P{CUOTAS_PAGADAS})</textFieldExpression>
+      </textField>
+    <staticText><reportElement x="10" y="267" width="515" height="16" forecolor="#1C4777"/><text>BIEN / CONCEPTO FINANCIADO</text></staticText><textField isBlankWhenNull="true"><reportElement x="10" y="284" width="515" height="25" forecolor="#16385E" stretchType="RelativeToTallestObject"/><textElement><font size="10" isBold="true"/></textElement><textFieldExpression>$P{BIEN_FINANCIADO}</textFieldExpression></textField></band>
+  </title>
+  <columnHeader>
+    <band height="56">
+      <rectangle>
+        <reportElement x="0" y="0" width="535" height="25" uuid="542b33f0-ac7c-432b-93f7-f2fdc1a9f7fb" mode="Opaque" backcolor="#164578"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#164578"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="12" y="3" width="500" height="18" uuid="f309d863-ed5e-4a9c-b525-7602a9835f22" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="11" isBold="true"/>
+        </textElement>
+        <text>DETALLE DEL PAGO</text>
+      </staticText>
+      <rectangle>
+        <reportElement x="0" y="25" width="535" height="31" uuid="cacc378c-9132-4a79-a7e7-19ad974b7755" mode="Opaque" backcolor="#102E51"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#102E51"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="2" y="30" width="56" height="20" uuid="0732a9e2-db6f-4af5-9912-039ea7ef9563" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>CUOTA</text>
+      </staticText>
+      <staticText>
+        <reportElement x="62" y="30" width="88" height="20" uuid="5037a2d2-6332-46b6-891a-84b826c27987" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>VENCIMIENTO</text>
+      </staticText>
+      <staticText>
+        <reportElement x="154" y="30" width="112" height="20" uuid="c937578c-dd57-4ea2-9b28-123146b9bc7c" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>IMPORTE CUOTA</text>
+      </staticText>
+      <staticText>
+        <reportElement x="270" y="30" width="112" height="20" uuid="c45b737c-a3bf-4038-811d-a779b71d2a36" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>PAGO APLICADO</text>
+      </staticText>
+      <staticText>
+        <reportElement x="386" y="30" width="147" height="20" uuid="adb0d536-60f5-42ae-b238-2df491f59b12" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>CONCEPTO</text>
+      </staticText>
+    </band>
+  </columnHeader>
+  <detail>
+    <band height="31" splitType="Stretch">
+      <rectangle>
+        <reportElement x="0" y="0" width="535" height="31" uuid="d4a0e539-222c-4c26-b31e-14d6dea599e3" mode="Opaque" backcolor="#F4F8FD"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#F4F8FD"/>
+        </graphicElement>
+      </rectangle>
+      <line>
+        <reportElement x="0" y="30" width="535" height="0" uuid="27eb69c4-0955-49d8-81fa-ca033dd6a4f7"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#D6E3F2"/>
+        </graphicElement>
+      </line>
+      <textField isBlankWhenNull="true">
+        <reportElement x="2" y="4" width="56" height="20" uuid="f8b1acd9-bf58-42ba-946b-e1162fdd1917" forecolor="#14365E"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="9" isBold="true"/>
+        </textElement>
+        <textFieldExpression>$F{cuota}</textFieldExpression>
+      </textField>
+      <textField isBlankWhenNull="true">
+        <reportElement x="62" y="4" width="88" height="20" uuid="98f77d08-2f5c-47eb-990a-38b6a55c60c5" forecolor="#5A718E"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="9" isBold="false"/>
+        </textElement>
+        <textFieldExpression>$F{vencimiento} == null || $F{vencimiento}.trim().isEmpty() ? "—" : $F{vencimiento}</textFieldExpression>
+      </textField>
+      <textField isBlankWhenNull="true">
+        <reportElement x="155" y="4" width="110" height="20" uuid="00e01ebf-8f95-4355-9352-8fd826851358" forecolor="#14365E"/>
+        <textElement textAlignment="Right" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="9" isBold="false"/>
+        </textElement>
+        <textFieldExpression>$F{importeCuota}</textFieldExpression>
+      </textField>
+      <textField isBlankWhenNull="true">
+        <reportElement x="271" y="4" width="109" height="20" uuid="e1c8c5f5-409c-471e-8110-c630c813354f" forecolor="#14365E"/>
+        <textElement textAlignment="Right" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="9" isBold="true"/>
+        </textElement>
+        <textFieldExpression>$F{aplicado}</textFieldExpression>
+      </textField>
+      <rectangle>
+        <reportElement x="406" y="5" width="108" height="21" uuid="e67b40bb-3b24-41fc-a6f3-e755aa279905" mode="Opaque" backcolor="#E1F4E9"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#E1F4E9"/>
+        </graphicElement>
+      </rectangle>
+      <textField isBlankWhenNull="true">
+        <reportElement x="407" y="6" width="106" height="19" uuid="7ff21b92-df6c-4390-9866-99819a0579e7" forecolor="#07834C"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <textFieldExpression>$F{concepto}</textFieldExpression>
+      </textField>
+    </band>
+  </detail>
+  <summary>
+    <band height="320">
+      <rectangle>
+        <reportElement x="0" y="7" width="535" height="45" uuid="fe6b0b92-81d4-4ded-ac32-a9558cea6196" mode="Opaque" backcolor="#E9F2FC"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#E9F2FC"/>
+        </graphicElement>
+      </rectangle>
+      <rectangle>
+        <reportElement x="316" y="7" width="219" height="45" uuid="73afc78e-ece7-4b15-b529-689bf5e54b3d" mode="Opaque" backcolor="#164578"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#164578"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="14" y="16" width="290" height="24" uuid="1a2d82f5-11e2-4ece-b0f1-8899cd654bab" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="14" isBold="true"/>
+        </textElement>
+        <text>TOTAL RECIBIDO</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="320" y="14" width="204" height="28" uuid="aa484caf-85b4-459e-b4c2-e5ffce569d00" forecolor="#FFFFFF"/>
+        <textElement textAlignment="Right" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="16" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{TOTAL} == null || $P{TOTAL}.trim().isEmpty() ? "—" : $P{TOTAL})</textFieldExpression>
+      </textField>
+      <rectangle>
+        <reportElement x="0" y="64" width="535" height="25" uuid="3d6d76a2-e761-4649-b4d7-874e268b757e" mode="Opaque" backcolor="#E9F2FC"/>
+        <graphicElement>
+          <pen lineWidth="0.0" lineColor="#E9F2FC"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="12" y="67" width="510" height="18" uuid="de3eac68-d34d-4909-acfb-cc7d013f1053" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="10" isBold="true"/>
+        </textElement>
+        <text>ESTADO ACTUAL DEL PRÉSTAMO</text>
+      </staticText>
+      <rectangle>
+        <reportElement x="0" y="95" width="263" height="49" uuid="f02626e0-dee9-46b6-ab93-ab01a64e10a7" mode="Opaque" backcolor="#F4F8FD"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#BBD0E7"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="9" y="99" width="245" height="14" uuid="c4ae00b3-ea77-44f6-ae67-a460f9b21004" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>SALDO TOTAL PENDIENTE</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="9" y="115" width="245" height="23" uuid="23d75156-36c2-4fb9-9f05-a0f1a12c39b5" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{SALDO_TOTAL} == null || $P{SALDO_TOTAL}.trim().isEmpty() ? "—" : $P{SALDO_TOTAL})</textFieldExpression>
+      </textField>
+      <rectangle>
+        <reportElement x="272" y="95" width="263" height="49" uuid="ed7c3cf5-c94f-4b00-8ad6-19ef5763c0ae" mode="Opaque" backcolor="#F4F8FD"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#BBD0E7"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="281" y="99" width="245" height="14" uuid="ce8c018e-5dd9-41dc-aaaa-98033a394cd5" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>PRÓXIMO VENCIMIENTO</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="281" y="115" width="245" height="23" uuid="723d38dc-092c-4e10-bfc8-4d204a3eb9f2" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{PROXIMO_VENCIMIENTO} == null || $P{PROXIMO_VENCIMIENTO}.trim().isEmpty() ? "—" : $P{PROXIMO_VENCIMIENTO})</textFieldExpression>
+      </textField>
+      <rectangle>
+        <reportElement x="0" y="151" width="263" height="49" uuid="cbc14a83-5121-40f3-84fb-54757fb15205" mode="Opaque" backcolor="#F4F8FD"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#BBD0E7"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="9" y="155" width="245" height="14" uuid="bdb79e38-a3f8-4642-88ca-675f095e3f1b" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>IMPORTE PRÓXIMA CUOTA</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="9" y="171" width="245" height="23" uuid="991134ec-d373-40d4-b17c-e769fd0bb6be" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{IMPORTE_PROXIMA_CUOTA} == null || $P{IMPORTE_PROXIMA_CUOTA}.trim().isEmpty() ? "—" : $P{IMPORTE_PROXIMA_CUOTA})</textFieldExpression>
+      </textField>
+      <rectangle>
+        <reportElement x="272" y="151" width="263" height="49" uuid="9705805a-b042-42e7-9e08-037a240d3d4e" mode="Opaque" backcolor="#F4F8FD"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#BBD0E7"/>
+        </graphicElement>
+      </rectangle>
+      <staticText>
+        <reportElement x="281" y="155" width="245" height="14" uuid="68551b34-e57e-42a6-9ac8-9483da0eadd6" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>PORCENTAJE PAGADO</text>
+      </staticText>
+      <textField isBlankWhenNull="true">
+        <reportElement x="281" y="171" width="245" height="23" uuid="bece4c35-e7c7-4ff7-b25c-b965bb2ac2be" forecolor="#164578"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="12" isBold="true"/>
+        </textElement>
+        <textFieldExpression>($P{PORCENTAJE_PAGADO} == null || $P{PORCENTAJE_PAGADO}.trim().isEmpty() ? "—" : $P{PORCENTAJE_PAGADO})</textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement x="2" y="279" width="531" height="14" uuid="8049d9b8-3e03-4ab3-aaf8-f001dcba54c2" forecolor="#5A718E"/>
+        <textElement textAlignment="Left" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="false"/>
+        </textElement>
+        <text>Saldos y estados vigentes al consultar o reimprimir; no necesariamente históricos.</text>
+      </staticText>
+      <line>
+        <reportElement x="0" y="300" width="535" height="0" uuid="3f040791-88ef-4677-a7b6-b7d4ecdcc8f1"/>
+        <graphicElement>
+          <pen lineWidth="0.6" lineColor="#D6E3F2"/>
+        </graphicElement>
+      </line>
+      <staticText>
+        <reportElement x="0" y="301" width="535" height="14" uuid="86422938-f381-4140-96fe-a6a7b5074848" forecolor="#164578"/>
+        <textElement textAlignment="Center" verticalAlignment="Middle">
+          <font fontName="SansSerif" size="8" isBold="true"/>
+        </textElement>
+        <text>Gracias por su pago. Conserve este comprobante.</text>
+      </staticText>
+    <line><reportElement x="12" y="251" width="235" height="0" uuid="cb978b1a-bf33-4b3b-bbd4-22c750fd7588"/><graphicElement><pen lineWidth="0.75" lineColor="#55799F"/></graphicElement></line><staticText><reportElement x="12" y="258" width="235" height="17" uuid="3326fa1d-0112-4454-853a-bd0287d6e5e6" forecolor="#164578"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><text>Firma del cobrador / operador</text></staticText><line><reportElement x="284" y="251" width="235" height="0" uuid="d5eb52d1-6368-4b1f-a165-ed6363767461"/><graphicElement><pen lineWidth="0.75" lineColor="#55799F"/></graphicElement></line><staticText><reportElement x="284" y="258" width="235" height="17" uuid="05752d0c-351f-4e61-8876-71b06b229a42" forecolor="#164578"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><text>Aclaración</text></staticText><textField isBlankWhenNull="true"><reportElement x="12" y="230" width="510" height="17" uuid="23035a54-148b-4a50-b251-84767dfa12cd" forecolor="#164578"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression class="java.lang.String">$P{OPERADOR} == null || $P{OPERADOR}.trim().isEmpty() ? "" : "Operador: " + $P{OPERADOR}</textFieldExpression></textField></band>
+  </summary>
+</jasperReport>
