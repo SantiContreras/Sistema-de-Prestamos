@@ -429,6 +429,7 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
     }
     private void crearPlan() {
         try {
+            ServicioV2.AuditoriaOperadorV2.admin();
             String nombre = txtNombre.getText().trim();
             if (nombre.isEmpty()) throw new IllegalArgumentException("Ingresá el nombre del plan.");
             BigDecimal tasa = tasaValida();
@@ -448,6 +449,7 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
                         }
                     }
                     insertarVersion(c,id,1,tasa);
+                    ServicioV2.AuditoriaOperadorV2.registrar(c,"CREAR_PLAN","plan_financiacion",id,"Versión 1");
                     c.commit();
                 } catch (Exception e) { c.rollback(); throw e; }
             }
@@ -480,6 +482,7 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
     }
     private void nuevaVersion() {
         try {
+            ServicioV2.AuditoriaOperadorV2.admin();
             int id = seleccionado(); BigDecimal tasa = tasaValida();
             int ok = JOptionPane.showConfirmDialog(this,"¿Crear una nueva versión para el plan #"+id+"?\nLas versiones anteriores se conservarán.","Confirmar",JOptionPane.YES_NO_OPTION);
             if (ok != JOptionPane.YES_OPTION) return;
@@ -499,7 +502,16 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
                         ps.setInt(1,id);
                         try (ResultSet rs = ps.executeQuery()) { rs.next(); siguiente=rs.getInt(1); }
                     }
+                    try(PreparedStatement ps=c.prepareStatement("SELECT COUNT(*) FROM plan_financiacion_version WHERE id_plan=? AND vigencia_desde>=?")){
+                        ps.setInt(1,id);ps.setDate(2,Date.valueOf(LocalDate.now()));try(ResultSet r=ps.executeQuery()){
+                            r.next();if(r.getInt(1)>0)throw new SQLException("Ya existe una versión con vigencia de hoy o posterior. Para conservar fechas contractuales, creá otro plan o esperá al próximo día.");
+                        }
+                    }
+                    try(PreparedStatement ps=c.prepareStatement("UPDATE plan_financiacion_version SET vigencia_hasta=? WHERE id_plan=? AND (vigencia_hasta IS NULL OR vigencia_hasta>=?)")){
+                        ps.setDate(1,Date.valueOf(LocalDate.now().minusDays(1)));ps.setInt(2,id);ps.setDate(3,Date.valueOf(LocalDate.now()));ps.executeUpdate();
+                    }
                     insertarVersion(c,id,siguiente,tasa);
+                    ServicioV2.AuditoriaOperadorV2.registrar(c,"NUEVA_VERSION_PLAN","plan_financiacion",id,"Versión "+siguiente);
                     c.commit();
                 } catch (Exception e) { c.rollback(); throw e; }
             }
@@ -508,9 +520,13 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
     }
     private void cambiarEstado() {
         try {
+            ServicioV2.AuditoriaOperadorV2.admin();
             int id = seleccionado();
-            try (Connection c = conectarV2(); PreparedStatement ps = c.prepareStatement("UPDATE plan_financiacion SET activo=NOT activo WHERE id_plan=?")) {
-                ps.setInt(1,id); ps.executeUpdate();
+            try(Connection c=conectarV2()){
+                c.setAutoCommit(false);try(PreparedStatement ps=c.prepareStatement("UPDATE plan_financiacion SET activo=NOT activo WHERE id_plan=? AND COALESCE(descripcion,'')<>'Reconstrucción contractual histórica; no disponible para préstamos nuevos'")){
+                    ps.setInt(1,id);if(ps.executeUpdate()!=1)throw new SQLException("No se puede activar un plan exclusivo histórico");
+                    ServicioV2.AuditoriaOperadorV2.registrar(c,"CAMBIAR_ESTADO_PLAN","plan_financiacion",id,"Cambio de estado");c.commit();
+                }catch(Exception ex){c.rollback();throw ex;}
             }
             cargarPlanes();
         } catch (Exception e) { error(e); }

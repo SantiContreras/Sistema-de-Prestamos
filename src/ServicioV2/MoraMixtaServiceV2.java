@@ -122,6 +122,10 @@ public final class MoraMixtaServiceV2 {
             return BigDecimal.ZERO.setScale(2);
         BigDecimal delta = e.moraPorDevengar.setScale(2, RoundingMode.HALF_UP);
         String referencia = "MORA-DEV-" + idCuota + "-" + fechaCorte;
+        // Si una anulación aumenta el devengo el mismo día, no colisionar con el asiento anterior.
+        try(PreparedStatement existe=con.prepareStatement("SELECT COUNT(*) FROM mora_movimiento WHERE referencia=?")){
+            existe.setString(1,referencia);try(ResultSet r=existe.executeQuery()){r.next();if(r.getInt(1)>0)referencia+="-"+e.moraGenerada.toPlainString()+"-"+e.moraTeorica.toPlainString();}
+        }
         try (PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO mora_movimiento (id_cuota,tipo,importe,fecha_valor,referencia,observaciones) "
                 + "VALUES (?,'DEVENGO',?,?,?,'Devengo incremental Prestamin V2')")) {

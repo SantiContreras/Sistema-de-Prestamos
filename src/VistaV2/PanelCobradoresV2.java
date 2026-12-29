@@ -75,7 +75,7 @@ public final class PanelCobradoresV2 extends JPanel {
         JPanel pasos=new JPanel(new GridLayout(5,1,0,10));pasos.setOpaque(false);
         JButton preparar=paso("1", "Entregar tickets", "Asignar los tickets de una semana",BLUE);
         JButton recibir=paso("2", "Recibir cobranza", "Registrar tickets y efectivo recibido",BLUE);
-        JButton conciliar=paso("3", "Conciliar pagos", "Aplicar cobros a cuotas y comisiones",BLUE);
+        JButton conciliar=paso("3", "Conciliar pagos", "Aplicar cuota, mora y comisiones",BLUE);
         JButton liquidar=paso("4-5", "Liquidaciones y pagos", "Preparar comisión y confirmar pago real",GREEN);
         JButton consultar=paso("?", "Consultar historial", "Ver rendiciones y sus estados",MUTED);
         for(JButton b:new JButton[]{preparar,recibir,conciliar,liquidar,consultar})pasos.add(b);
@@ -100,7 +100,7 @@ public final class PanelCobradoresV2 extends JPanel {
             seleccionadoLabel.setText("Cobrador: "+x.apellido+", "+x.nombre);
             boolean activo="ACTIVO".equals(x.estado);
             preparar.setEnabled(activo);recibir.setEnabled(activo);
-            conciliar.setEnabled(activo);liquidar.setEnabled(activo);
+            conciliar.setEnabled(activo);liquidar.setEnabled(activo&&SeguridadV2.SesionV2.obtener()!=null&&SeguridadV2.SesionV2.obtener().administrador());
         });
         DisenoAdaptativoV2.columnas(cards, 900, 4, 2, 2, 10);
         workspace.addComponentListener(new java.awt.event.ComponentAdapter() {

@@ -97,10 +97,18 @@ public class VerificacionCobroServiceV2 {
               COALESCE((SELECT SUM(m.importe) FROM mora_movimiento m WHERE m.id_pago=p.id_pago AND m.id_cuota=? AND m.tipo='COBRO'),0) AS mora_aplicada,
               (SELECT COUNT(*) FROM pago_aplicacion a WHERE a.id_pago=p.id_pago AND a.id_cuota<>?) AS cuotas_ajenas,
               (SELECT COUNT(*) FROM mora_movimiento m WHERE m.id_pago=p.id_pago AND m.tipo='COBRO' AND m.id_cuota<>?) AS moras_ajenas,
-              (SELECT COUNT(*) FROM movimiento_financiero mf WHERE mf.id_pago=p.id_pago AND mf.tipo IN ('COBRO_CUOTA','COBRO_DISTRIBUIDO')) AS movimientos
+              (SELECT COUNT(*) FROM movimiento_financiero mf WHERE mf.id_pago=p.id_pago AND mf.tipo IN ('COBRO_CUOTA','COBRO_DISTRIBUIDO')) AS movimientos,
+              COALESCE((SELECT SUM(mf.importe) FROM movimiento_financiero mf WHERE mf.id_pago=p.id_pago AND mf.tipo IN ('COBRO_CUOTA','COBRO_DISTRIBUIDO')),0) AS importe_movimientos
             FROM pago p WHERE p.referencia_operacion=?
             """;
 
+        if(referencia.startsWith("V2-RAPIDA-DISTR-")){
+            // El ancla conserva el préstamo incluso si la cuota fue pagada antes.
+            sql=sql.replace("a.id_cuota=?","a.id_cuota IN (SELECT id_cuota FROM cuota WHERE id_prestamo=(SELECT id_prestamo FROM cuota WHERE id_cuota=?))")
+                .replace("m.id_cuota=?","m.id_cuota IN (SELECT id_cuota FROM cuota WHERE id_prestamo=(SELECT id_prestamo FROM cuota WHERE id_cuota=?))")
+                .replace("a.id_cuota<>?","a.id_cuota NOT IN (SELECT id_cuota FROM cuota WHERE id_prestamo=(SELECT id_prestamo FROM cuota WHERE id_cuota=?))")
+                .replace("m.id_cuota<>?","m.id_cuota NOT IN (SELECT id_cuota FROM cuota WHERE id_prestamo=(SELECT id_prestamo FROM cuota WHERE id_cuota=?))");
+        }
         try (Connection con =
                     ConexionV2.obtenerConexion();
              PreparedStatement ps =
@@ -143,7 +151,8 @@ public class VerificacionCobroServiceV2 {
                         && importePago != null && importePago.compareTo(importeEsperado)==0
                         && cuotaAplicada.add(moraAplicada).compareTo(importeEsperado)==0
                         && rs.getInt("cuotas_ajenas")==0 && rs.getInt("moras_ajenas")==0
-                        && rs.getInt("movimientos")==1;
+                        && rs.getInt("movimientos")==1
+                        && rs.getBigDecimal("importe_movimientos").compareTo(importeEsperado)==0;
                 if (!coincide || rs.next()) {
                     return new ResultadoVerificacion(EstadoVerificacion.INCONSISTENTE,
                         idPago,idCuota,importePago,referencia,

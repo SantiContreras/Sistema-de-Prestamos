@@ -311,6 +311,26 @@ public class CobroOperacionServiceV2 {
         return buscarPorReferencia(referencia);
     }
 
+    /** Liberación explícita sólo si el pago no existe; el motor de cobro bloquea esta misma fila. */
+    public void descartarSinPago(String referencia,String motivo)throws SQLException{
+        AuditoriaOperadorV2.admin();
+        if(referencia==null||motivo==null||motivo.trim().length()<15||motivo.length()>400)throw new IllegalArgumentException("Motivo de 15 a 400 caracteres.");
+        try(Connection c=ConexionV2.obtenerConexion()){
+            c.setAutoCommit(false);
+            try{
+                long id;try(PreparedStatement ps=c.prepareStatement("SELECT id_operacion,estado FROM cobro_operacion_v2 WHERE referencia_operacion=? FOR UPDATE")){
+                    ps.setString(1,referencia);try(ResultSet r=ps.executeQuery()){if(!r.next()||!("PENDIENTE".equals(r.getString(2))||"REVISAR".equals(r.getString(2))))throw new SQLException("Operación no descartable");id=r.getLong(1);}
+                }
+                try(PreparedStatement ps=c.prepareStatement("SELECT id_pago FROM pago WHERE referencia_operacion=? FOR UPDATE")){
+                    ps.setString(1,referencia);try(ResultSet r=ps.executeQuery()){if(r.next())throw new SQLException("Existe un pago asociado. No se permite descartarlo.");}
+                }
+                try(PreparedStatement ps=c.prepareStatement("UPDATE cobro_operacion_v2 SET estado='CANCELADO',detalle=? WHERE id_operacion=?")){
+                    ps.setString(1,"Sin pago registrado; "+motivo);ps.setLong(2,id);ps.executeUpdate();
+                }
+                AuditoriaOperadorV2.registrar(c,"DESCARTAR_COBRO_SIN_PAGO","cobro_operacion_v2",id,referencia+"; "+motivo);c.commit();
+            }catch(SQLException|RuntimeException ex){c.rollback();throw ex;}
+        }
+    }
     // ==========================================
     // MAPEO
     // ==========================================

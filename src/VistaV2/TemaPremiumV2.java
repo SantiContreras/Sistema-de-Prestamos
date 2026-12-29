@@ -223,6 +223,18 @@ public final class TemaPremiumV2 {
             Component c=r.getTableCellRendererComponent(t,v,selected,focus,row,col);
             if(selected){c.setBackground(SELECCION);}
             else if(neutro(c.getBackground()) || Color.WHITE.equals(c.getBackground()))c.setBackground(row%2==0?BLANCO:FILA);
+            if(!selected&&t.getClientProperty("prestamin.agenda.columna") instanceof Integer idx){
+                Object situacion=t.getModel().getValueAt(t.convertRowIndexToModel(row),idx);
+                Color fondo=switch(String.valueOf(situacion)){
+                    case "VENCIDA"->new Color(255,230,231);
+                    case "VENCE HOY"->new Color(185,215,255);
+                    case "ESTA SEMANA"->new Color(218,233,255);
+                    case "ESTE MES"->new Color(233,242,255);
+                    case "SALDADA"->new Color(230,246,235);
+                    case "REVISAR"->new Color(255,239,204);
+                    default->null;
+                };if(fondo!=null)c.setBackground(fondo);
+            }
             if(c instanceof JLabel l && l.getText()!=null){
                 String s=normal(l.getText().trim());
                 if(s.matches("pagad[ao]|finalizado|confirmado|activo|cobrad[ao]|sin mora|al dia"))l.setForeground(new Color(16,112,53));

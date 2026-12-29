@@ -29,7 +29,7 @@ public final class MoraVistaCobranzaV2 {
         try {
             ConsultaMoraV2.Vista v = new ConsultaMoraV2().consultar(idCuota, LocalDate.now());
             if (!v.habilitada) return "NO APLICA";
-            return moraPendiente(idCuota).signum() > 0 ? "PENDIENTE" : "AL DÍA";
+            return new ServicioV2.CobranzaMixtaV2().simularCuota(idCuota,LocalDate.now()).mora.signum() > 0 ? "PENDIENTE" : "AL DÍA";
         } catch (Exception ex) { return "REVISAR"; }
     }
     public static String etiquetaPendiente(int idCuota) {

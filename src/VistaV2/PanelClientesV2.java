@@ -39,6 +39,7 @@ public final class PanelClientesV2 extends JPanel {
         JPanel botones=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,3));botones.setOpaque(false);
         botones.add(button("＋  Nuevo cliente",GREEN,()->editar(null)));
         botones.add(button("✎  Editar",BLUE,()->editarSeleccionado()));
+        botones.add(button("Cobranzas",BLUE,()->{Cliente c=seleccionado();if(c!=null&&SwingUtilities.getWindowAncestor(this) instanceof PrincipalV2 principal)principal.abrirClienteCobranza(c.id());}));
         botones.add(button("✓ / ✕  Activar / desactivar",NAVY,()->cambiarEstado()));
         acciones.add(botones,BorderLayout.EAST);
         // En notebooks, ubicar las acciones debajo de los filtros para evitar superposiciones.

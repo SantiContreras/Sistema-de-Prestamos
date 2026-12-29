@@ -88,7 +88,7 @@ public class TicketDaoV2 {
 
             WHERE q.fechapago BETWEEN ? AND ?
 
-              AND q.saldocuota > 0
+
 
               AND p.estado_prestamo = 'VIGENTE'
 
@@ -117,6 +117,9 @@ public class TicketDaoV2 {
                     TicketV2 ticket =
                             mapearCuota(rs);
 
+                    var e=new ServicioV2.MoraMixtaServiceV2().consultar(cn,ticket.getIdCuota(),LocalDate.now());
+                    ticket.setSaldo(ticket.getSaldo().add(e.moraPendiente).add(e.moraPorDevengar));
+                    if(ticket.getSaldo().signum()<=0)continue;
                     ticket.setOrigen("SEMANA");
 
                     lista.add(ticket);
@@ -165,7 +168,7 @@ public class TicketDaoV2 {
 
             WHERE q.fechapago < ?
 
-              AND q.saldocuota > 0
+
 
               AND p.estado_prestamo = 'VIGENTE'
 
@@ -195,6 +198,9 @@ public class TicketDaoV2 {
                     TicketV2 ticket =
                             mapearCuota(rs);
 
+                    var e=new ServicioV2.MoraMixtaServiceV2().consultar(cn,ticket.getIdCuota(),LocalDate.now());
+                    ticket.setSaldo(ticket.getSaldo().add(e.moraPendiente).add(e.moraPorDevengar));
+                    if(ticket.getSaldo().signum()<=0)continue;
                     ticket.setOrigen("VENCIDA");
 
                     lista.add(ticket);

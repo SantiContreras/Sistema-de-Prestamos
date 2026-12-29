@@ -25,6 +25,7 @@ public final class ConciliacionCobradorServiceV2 {
         }return out;
     }
     public long conciliar(int cobrador,long idDetalle) throws SQLException {
+        SeguridadV2.SesionV2.exigir();
         try(Connection cn=ConexionV2.obtenerConexion()){
             cn.setAutoCommit(false);
             try {
@@ -38,7 +39,7 @@ public final class ConciliacionCobradorServiceV2 {
                     "JOIN cobrador_ticket_v2 ct ON ct.id_entrega_ticket=d.id_entrega_ticket " +
                     "JOIN ticket_v2 t ON t.id_ticket=ct.id_ticket JOIN cuota q ON q.id_cuota=t.id_cuota " +
                     "JOIN prestamo p ON p.id_prestamo=q.id_prestamo " +
-                    "WHERE d.id_detalle=? AND e.id_cobrador=? AND r.estado='PRESENTADA' AND d.estado='DECLARADO' FOR UPDATE")){
+                    "WHERE d.id_detalle=? AND e.id_cobrador=? AND r.estado='PRESENTADA' AND r.efectivo_entregado=r.total_declarado AND d.estado='DECLARADO' FOR UPDATE")){
                     ps.setLong(1,idDetalle);ps.setInt(2,cobrador);
                     try(ResultSet rs=ps.executeQuery()){
                         if(!rs.next())throw new SQLException("Detalle no disponible para conciliar.");
@@ -50,28 +51,7 @@ public final class ConciliacionCobradorServiceV2 {
                 try(PreparedStatement ps=cn.prepareStatement("SELECT estado_prestamo FROM prestamo WHERE id_prestamo=? FOR UPDATE")){
                     ps.setInt(1,idPrestamo);try(ResultSet rs=ps.executeQuery()){if(!rs.next()||!"VIGENTE".equals(rs.getString(1)))throw new SQLException("Préstamo no vigente.");}
                 }
-                BigDecimal saldo;
-                try(PreparedStatement ps=cn.prepareStatement("SELECT saldocuota FROM cuota WHERE id_cuota=? FOR UPDATE")){
-                    ps.setInt(1,idCuota);try(ResultSet rs=ps.executeQuery()){if(!rs.next())throw new SQLException("Cuota inexistente.");saldo=rs.getBigDecimal(1);}
-                }
-                if(importe.compareTo(saldo)>0)throw new SQLException("El importe declarado supera el saldo actual. Revisá la rendición.");
-                String ref="COBRADOR-DETALLE-"+idDetalle;
-                long idPago;
-                try(PreparedStatement ps=cn.prepareStatement(
-                    "INSERT INTO pago(id_cliente,importe,estado,referencia_operacion,observaciones,origen) VALUES(?,?,'CONFIRMADO',?,'Conciliación cobrador','V2')",Statement.RETURN_GENERATED_KEYS)){
-                    ps.setInt(1,idCliente);ps.setBigDecimal(2,importe);ps.setString(3,ref);ps.executeUpdate();
-                    try(ResultSet rs=ps.getGeneratedKeys()){if(!rs.next())throw new SQLException("No se generó el pago.");idPago=rs.getLong(1);}
-                }
-                try(PreparedStatement ps=cn.prepareStatement("INSERT INTO pago_aplicacion(id_pago,id_cuota,importe,componente) VALUES(?,?,?,'CUOTA')")){
-                    ps.setLong(1,idPago);ps.setInt(2,idCuota);ps.setBigDecimal(3,importe);ps.executeUpdate();
-                }
-                try(PreparedStatement ps=cn.prepareStatement("UPDATE cuota SET abonado=abonado+?,saldocuota=saldocuota-?,estado_cuota=? WHERE id_cuota=? AND saldocuota>=?")){
-                    ps.setBigDecimal(1,importe);ps.setBigDecimal(2,importe);ps.setString(3,importe.compareTo(saldo)==0?"PAGADA":"PARCIAL");ps.setInt(4,idCuota);ps.setBigDecimal(5,importe);
-                    if(ps.executeUpdate()!=1)throw new SQLException("No se actualizó la cuota.");
-                }
-                try(PreparedStatement ps=cn.prepareStatement("INSERT INTO movimiento_financiero(id_prestamo,id_pago,tipo,importe,detalle) VALUES(?,?,'COBRO_CUOTA',?,'Cobro conciliado de cobrador')")){
-                    ps.setInt(1,idPrestamo);ps.setLong(2,idPago);ps.setBigDecimal(3,importe);ps.executeUpdate();
-                }
+                long idPago=new CobranzaMixtaV2().cobrarEnTransaccion(cn,idPrestamo,idCuota,importe,"COBRADOR-DETALLE-"+idDetalle,java.time.LocalDate.now());
                 try(PreparedStatement ps=cn.prepareStatement("UPDATE cobrador_recepcion_detalle_v2 SET id_pago=?,estado='CONCILIADO' WHERE id_detalle=? AND id_pago IS NULL")){
                     ps.setLong(1,idPago);ps.setLong(2,idDetalle);if(ps.executeUpdate()!=1)throw new SQLException("Detalle ya conciliado.");
                 }
@@ -97,17 +77,19 @@ public final class ConciliacionCobradorServiceV2 {
         }
     }
     public void configurar(int cobrador,BigDecimal porcentaje) throws SQLException {
+        AuditoriaOperadorV2.admin();
         if(porcentaje==null||porcentaje.signum()<0||porcentaje.compareTo(new BigDecimal("100"))>0)throw new SQLException("Porcentaje entre 0 y 100.");
         try(Connection cn=ConexionV2.obtenerConexion();PreparedStatement ps=cn.prepareStatement("INSERT INTO cobrador_comision_config_v2(id_cobrador,porcentaje) VALUES(?,?) ON DUPLICATE KEY UPDATE porcentaje=VALUES(porcentaje)")){
             ps.setInt(1,cobrador);ps.setBigDecimal(2,porcentaje);ps.executeUpdate();
         }
     }
     public BigDecimal pendiente(int cobrador) throws SQLException {
-        try(Connection cn=ConexionV2.obtenerConexion();PreparedStatement ps=cn.prepareStatement("SELECT COALESCE(SUM(c.importe_comision),0) FROM cobrador_comision_v2 c WHERE c.id_cobrador=? AND c.estado='PENDIENTE' AND NOT EXISTS (SELECT 1 FROM cobrador_liquidacion_detalle_v2 ld WHERE ld.id_comision=c.id_comision)")){
+        try(Connection cn=ConexionV2.obtenerConexion();PreparedStatement ps=cn.prepareStatement("SELECT COALESCE(SUM(c.importe_comision),0) FROM cobrador_comision_v2 c WHERE c.id_cobrador=? AND c.estado='PENDIENTE' AND EXISTS(SELECT 1 FROM pago p WHERE p.id_pago=c.id_pago AND p.estado='CONFIRMADO') AND NOT EXISTS (SELECT 1 FROM cobrador_liquidacion_detalle_v2 ld WHERE ld.id_comision=c.id_comision)")){
             ps.setInt(1,cobrador);try(ResultSet rs=ps.executeQuery()){rs.next();return rs.getBigDecimal(1);}
         }
     }
     public long liquidar(int cobrador) throws SQLException {
+        AuditoriaOperadorV2.admin();
         try(Connection cn=ConexionV2.obtenerConexion()){
             cn.setAutoCommit(false);
             try {
@@ -116,7 +98,7 @@ public final class ConciliacionCobradorServiceV2 {
                     ps.setInt(1,cobrador);try(ResultSet rs=ps.executeQuery()){if(!rs.next())throw new SQLException("Cobrador inexistente.");}
                 }
                 List<Long> ids=new ArrayList<>();BigDecimal total=BigDecimal.ZERO;
-                try(PreparedStatement ps=cn.prepareStatement("SELECT id_comision,importe_comision FROM cobrador_comision_v2 WHERE id_cobrador=? AND estado='PENDIENTE' AND NOT EXISTS (SELECT 1 FROM cobrador_liquidacion_detalle_v2 ld WHERE ld.id_comision=cobrador_comision_v2.id_comision) ORDER BY id_comision FOR UPDATE")){
+                try(PreparedStatement ps=cn.prepareStatement("SELECT id_comision,importe_comision FROM cobrador_comision_v2 WHERE id_cobrador=? AND estado='PENDIENTE' AND EXISTS(SELECT 1 FROM pago p WHERE p.id_pago=cobrador_comision_v2.id_pago AND p.estado='CONFIRMADO') AND NOT EXISTS (SELECT 1 FROM cobrador_liquidacion_detalle_v2 ld WHERE ld.id_comision=cobrador_comision_v2.id_comision) ORDER BY id_comision FOR UPDATE")){
                     ps.setInt(1,cobrador);try(ResultSet rs=ps.executeQuery()){while(rs.next()){ids.add(rs.getLong(1));total=total.add(rs.getBigDecimal(2));}}
                 }
                 if(ids.isEmpty())throw new SQLException("No hay comisiones pendientes.");
@@ -143,6 +125,7 @@ public final class ConciliacionCobradorServiceV2 {
         }return out;
     }
     public void registrarPagoLiquidacion(long id,String referencia) throws SQLException {
+        AuditoriaOperadorV2.admin();
         if(referencia==null||referencia.trim().isEmpty()||referencia.length()>100)throw new SQLException("Referencia de pago obligatoria.");
         try(Connection cn=ConexionV2.obtenerConexion()){
             cn.setAutoCommit(false);

@@ -94,6 +94,7 @@ public final class CalculadoraPrestamoV2 {
             acumulado = acumulado.add(importe);
 
             switch (solicitud.getFrecuenciaPago()) {
+                case "DIARIA":
                 case "DIARIO":
                     fecha = fecha.plusDays(1);
                     break;
@@ -166,7 +167,7 @@ public final class CalculadoraPrestamoV2 {
 
         String frecuencia = solicitud.getFrecuenciaPago();
 
-        if (!"DIARIO".equals(frecuencia)
+        if (!"DIARIA".equals(frecuencia) && !"DIARIO".equals(frecuencia)
                 && !"SEMANAL".equals(frecuencia)
                 && !"QUINCENAL".equals(frecuencia)
                 && !"MENSUAL".equals(frecuencia)) {

@@ -22,17 +22,17 @@ public class PanelListaPrestamosV2 extends JPanel {
     private final JComboBox<String> filtroEstado=new JComboBox<>(new String[]{"Todos", "Vigentes", "Finalizados"});
     private final JButton constancia=PrestaminEstiloV2.boton("Imprimir cancelación",PrestaminEstiloV2.AZUL);
     private final JLabel estado=new JLabel("Cargando...");
-    private final DefaultTableModel modelo=new DefaultTableModel(new Object[]{"ID","Cliente","Tipo","Bien / concepto","Estado","Frecuencia","Cuotas","Capital","Total","Saldo"},0){@Override public boolean isCellEditable(int r,int c){return false;}};
+    private final DefaultTableModel modelo=new DefaultTableModel(new Object[]{"ID","Cliente","Tipo","Bien / concepto","Estado","Frecuencia","Cuotas","Capital","Total","Saldo cuota","Mora actual","Deuda total"},0){@Override public boolean isCellEditable(int r,int c){return false;}};
     private final JTable tabla=new JTable(modelo);
     private final JButton imprimir=PrestaminEstiloV2.boton("Imprimir comprobante", PrestaminEstiloV2.AZUL);
-    private boolean imprimiendo=false;
+    private boolean imprimiendo=false,cargando;
     public PanelListaPrestamosV2() { this(true); }
     PanelListaPrestamosV2(boolean consultarDatos) {
         setLayout(new BorderLayout(0,12));setBackground(PrestaminEstiloV2.FONDO);
         setBorder(new EmptyBorder(12,18,16,18));
         JPanel filtros=PrestaminEstiloV2.tarjeta(new BorderLayout(12,0));
         JLabel titulo=PrestaminEstiloV2.titulo("Buscar préstamo");filtros.add(titulo,BorderLayout.WEST);
-        PrestaminEstiloV2.campo(buscar);buscar.setToolTipText("Número, cliente, tipo de préstamo o bien financiado");
+        PrestaminEstiloV2.campo(buscar);buscar.setToolTipText("Número, DNI, cliente, tipo de préstamo o bien financiado");
         filtros.add(buscar,BorderLayout.CENTER);
         JButton boton=PrestaminEstiloV2.boton("⌕  Buscar / actualizar",PrestaminEstiloV2.AZUL);
         boton.addActionListener(e->cargar());filtros.add(boton,BorderLayout.EAST);
@@ -49,12 +49,19 @@ public class PanelListaPrestamosV2 extends JPanel {
         imprimir.setToolTipText("Seleccioná un préstamo para visualizar o reimprimir su comprobante");
         imprimir.addActionListener(e->imprimirSeleccionado());
         JPanel acciones=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));acciones.setOpaque(false);
-        acciones.add(constancia);acciones.add(imprimir);encabezado.add(acciones,BorderLayout.EAST);
+        JButton cobrar=PrestaminEstiloV2.boton("Abrir cobranza",PrestaminEstiloV2.AZUL);cobrar.addActionListener(e->{int v=tabla.getSelectedRow();if(v<0){JOptionPane.showMessageDialog(this,"Seleccioná un préstamo.");return;}if(SwingUtilities.getWindowAncestor(this) instanceof PrincipalV2 principal)principal.abrirCobranza(((Number)modelo.getValueAt(tabla.convertRowIndexToModel(v),0)).intValue());});acciones.add(cobrar);acciones.add(constancia);acciones.add(imprimir);
+        if(SeguridadV2.SesionV2.obtener()!=null&&SeguridadV2.SesionV2.obtener().administrador()){
+            JButton revisar=PrestaminEstiloV2.boton("Revisar cierre",PrestaminEstiloV2.AZUL);revisar.addActionListener(e->{int v=tabla.getSelectedRow();if(v<0||cargando)return;
+                int id=((Number)modelo.getValueAt(tabla.convertRowIndexToModel(v),0)).intValue();
+                if(JOptionPane.showConfirmDialog(this,"Recalcular estado del préstamo #"+id+" según cuotas y mora reales. No modifica pagos. ¿Continuar?","Revisar cierre",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+                new SwingWorker<ServicioV2.CierreCreditoServiceV2.Resultado,Void>(){protected ServicioV2.CierreCreditoServiceV2.Resultado doInBackground()throws Exception{return new ServicioV2.CierreCreditoServiceV2().revisarEstado(id);}protected void done(){try{JOptionPane.showMessageDialog(PanelListaPrestamosV2.this,get());cargar();}catch(Exception ex){JOptionPane.showMessageDialog(PanelListaPrestamosV2.this,ex.getMessage());}}}.execute();
+            });acciones.add(revisar);
+        }encabezado.add(acciones,BorderLayout.EAST);
         constancia.setEnabled(false);constancia.addActionListener(e->imprimirCancelacion());
         contenido.add(encabezado,BorderLayout.NORTH);
         PrestaminEstiloV2.tabla(tabla);tabla.setAutoCreateRowSorter(true);
-        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
-        int[] anchos = {48, 150, 100, 195, 90, 95, 65, 130, 130, 130};
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        int[] anchos = {48, 150, 100, 195, 90, 95, 65, 130, 130, 130,130,130};
         for (int i = 0; i < anchos.length && i < tabla.getColumnCount(); i++)
             tabla.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -131,14 +138,19 @@ public class PanelListaPrestamosV2 extends JPanel {
     }
 
     private void cargar(){
-        if(imprimiendo) return;
-        try{modelo.setRowCount(0);actualizarBotonImprimir();int n=0;for(PrestamoFila p:dao.listar(buscar.getText())){
-            if("Vigentes".equals(filtroEstado.getSelectedItem()) && !"VIGENTE".equalsIgnoreCase(p.estado))continue;
-            if("Finalizados".equals(filtroEstado.getSelectedItem()) && !"FINALIZADO".equalsIgnoreCase(p.estado))continue;
-            modelo.addRow(new Object[]{p.id,p.cliente,p.tipo,p.bien == null ? "—" : p.bien,p.estado,p.frecuencia,p.cuotas,money(p.capital),money(p.total),money(p.saldo)});n++;}
-            actualizarBotonImprimir();
-            estado.setText(n+" prestamos encontrados (maximo 500). Saldo conciliado con pagos confirmados.");
-        }catch(Exception e){estado.setText("Error: "+e.getMessage());JOptionPane.showMessageDialog(this,e.getMessage(),"Listado V2",JOptionPane.ERROR_MESSAGE);}
+        if(imprimiendo)return;
+        final String texto=buscar.getText(),filtro=String.valueOf(filtroEstado.getSelectedItem());
+        cargando=true;estado.setText("Consultando cartera...");
+        new SwingWorker<java.util.List<Object[]>,Void>(){
+            protected java.util.List<Object[]> doInBackground()throws Exception{
+                var filas=dao.listar(texto,filtro);java.util.Map<Integer,BigDecimal> moras=new java.util.HashMap<>();java.util.Set<Integer> revisar=new java.util.HashSet<>();
+                for(var q:new ServicioV2.AgendaCuotasV2().consultar(java.time.LocalDate.now())){if(q.mora==null)revisar.add(q.prestamo);else moras.merge(q.prestamo,q.mora,BigDecimal::add);}
+                java.util.List<Object[]> out=new java.util.ArrayList<>();
+                for(PrestamoFila p:filas){BigDecimal m=moras.getOrDefault(p.id,BigDecimal.ZERO);out.add(new Object[]{p.id,p.cliente,p.tipo,p.bien==null?"—":p.bien,p.estado,p.frecuencia,p.cuotas,money(p.capital),money(p.total),money(p.saldo),revisar.contains(p.id)?"REVISAR":money(m),revisar.contains(p.id)?"REVISAR":money(p.saldo.add(m))});}
+                return out;
+            }
+            protected void done(){try{if(!texto.equals(buscar.getText())||!filtro.equals(String.valueOf(filtroEstado.getSelectedItem())))return;modelo.setRowCount(0);for(Object[] f:get())modelo.addRow(f);estado.setText(modelo.getRowCount()+" préstamos · máximo 500 por búsqueda");}catch(Exception e){modelo.setRowCount(0);estado.setText("No se pudo consultar: "+e.getMessage());}finally{cargando=false;actualizarBotonImprimir();}}
+        }.execute();
     }
     private static String money(BigDecimal n){return NumberFormat.getCurrencyInstance(new Locale("es","AR")).format(n==null?BigDecimal.ZERO:n);}
 }

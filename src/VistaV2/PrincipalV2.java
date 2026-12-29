@@ -233,20 +233,20 @@ public class PrincipalV2 extends JFrame {
         menuButton("Dashboard","dashboard",this::mostrarDashboard,false);
         menuButton("Préstamos","tarjeta",()->{prestamosVisible=!prestamosVisible;reconstruirMenu();},false);
         if(prestamosVisible){
-            menuButton("Nuevo préstamo","nuevo",this::mostrarNuevoPrestamo,true);
-            menuButton("Cargar préstamo anterior","historia",this::mostrarHistorico,true);
+            if(SeguridadV2.SesionV2.exigir().administrador())menuButton("Nuevo préstamo","nuevo",this::mostrarNuevoPrestamo,true);
+            if(SeguridadV2.SesionV2.exigir().administrador())menuButton("Cargar préstamo anterior","historia",this::mostrarHistorico,true);
             menuButton("Lista de préstamos","lista",this::mostrarListaPrestamos,true);
-            menuButton("Simulador","calculadora",()->pendiente("Simulador","Usaremos CalculadoraPrestamoV2 para este módulo."),true);
+
         }
         menuButton("Clientes","clientes",()->abrir("Clientes","Administración de clientes",new PanelClientesV2()),false);
-        menuButton("Cobranzas","cobro",()->abrir("Cobranzas","Registro y seguimiento de cobros",new PanelCobranza()),false);
-        menuButton("Cobranza rápida","cobro",()->abrir("Cobranza rápida","Cobro ágil de cuotas",new PanelCobranzaRapidaV2()),true);
+        menuButton("Cobranzas","cobro",()->abrir("Cobranzas","Registro y seguimiento de cobros",new PanelCobranzaRapidaV2()),false);
+        menuButton("Agenda de cobros","calendario",this::abrirAgenda,true);
         menuButton("Tickets","ticket",()->abrir("Tickets semanales","Generación, impresión y reimpresión",new PanelTicketsV2()),false);
-        menuButton("Finanzas","finanzas",this::mostrarGanancias,false);
+        if(SeguridadV2.SesionV2.exigir().administrador())menuButton("Finanzas","finanzas",this::mostrarGanancias,false);
         menuButton("Cobradores","usuario",()->abrir("Cobradores","Personal, cartera y rendiciones",new PanelCobradoresV2()),false);
-        menuButton("Ganancias","ganancias",this::mostrarGanancias,false);
+
         menuButton("Estado de cuenta","lista",()->abrir("Estado de cuenta","Consulta y reportes",new PanelEstadoCuentaV2()),false);
-        menuButton("Configuración","config",this::mostrarConfiguracionFinanciera,false);
+        if(SeguridadV2.SesionV2.exigir().administrador())menuButton("Configuración","config",this::mostrarConfiguracionFinanciera,false);
         if(SeguridadV2.SesionV2.exigir().administrador())menuButton("Usuarios","usuario",()->abrir("Usuarios","Gestión de accesos",new PanelUsuariosV2()),false);
         menuButton("Cerrar sesión","salir",()->{SeguridadV2.SesionV2.cerrar();new LoginV2().setVisible(true);dispose();},false);
         menu.add(Box.createVerticalGlue());ajustarMenu();menu.revalidate();menu.repaint();
@@ -379,8 +379,12 @@ public class PrincipalV2 extends JFrame {
         abrir("Panel de control", "Resumen general de tu financiera", new PanelDashboardPremiumV2());
     }
 
+    void abrirCobranza(int prestamo){seleccionar(buttons.get("Cobranzas"));abrir("Cobranzas","Registro y seguimiento",new PanelCobranzaRapidaV2(prestamo));}
+    void abrirAgenda(){seleccionar(buttons.get("Agenda de cobros"));abrir("Agenda de cobros","Prioridades y próximos vencimientos",new PanelAgendaCobrosV2(this::abrirCobranzaDesdeAgenda));}
+    private void abrirCobranzaDesdeAgenda(int prestamo,int cuota){seleccionar(buttons.get("Cobranzas"));abrir("Cobranzas","Registro de pago del préstamo seleccionado",new PanelCobranzaRapidaV2(prestamo,cuota));}
+    void abrirClienteCobranza(int cliente){seleccionar(buttons.get("Cobranzas"));abrir("Cobranzas","Registro y seguimiento",PanelCobranzaRapidaV2.paraCliente(cliente));}
     private void mostrarGanancias() {
-        abrir("Ganancias", "Tablero financiero V2 · préstamos, cobros y cartera", new PanelGananciasV2());
+        abrir("Finanzas", "Tablero financiero V2 · préstamos, cobros y cartera", new PanelGananciasV2());
     }
 
     private static class GraficoPrestamos extends JPanel {

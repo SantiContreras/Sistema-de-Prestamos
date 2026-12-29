@@ -12,6 +12,7 @@ public class AnulacionPagoServiceV2 {
     public void anularPago(long idPago, String motivo)
             throws SQLException {
 
+        AuditoriaOperadorV2.admin();
         if (idPago <= 0) {
             throw new IllegalArgumentException(
                     "ID de pago inválido");
@@ -51,11 +52,16 @@ public class AnulacionPagoServiceV2 {
                             "El pago no está confirmado");
                 }
 
-                if (!"V2".equalsIgnoreCase(pago.origen)) {
+                boolean historico="HISTORICO".equalsIgnoreCase(pago.origen);
+                if (!"V2".equalsIgnoreCase(pago.origen)&&!historico) {
                     throw new SQLException(
-                            "Solo se admiten pagos V2");
+                            "Origen de pago no admitido");
                 }
 
+                // No alterar liquidaciones emitidas: exigir una rectificación administrativa.
+                try(PreparedStatement ps=con.prepareStatement("SELECT c.id_comision,c.estado,ld.id_liquidacion FROM cobrador_comision_v2 c LEFT JOIN cobrador_liquidacion_detalle_v2 ld ON ld.id_comision=c.id_comision WHERE c.id_pago=? FOR UPDATE")){
+                    ps.setLong(1,idPago);try(ResultSet r=ps.executeQuery()){while(r.next())if("PAGADA".equals(r.getString(2))||r.getObject(3)!=null)throw new SQLException("El pago pertenece a una comisión liquidada. Requiere rectificar la liquidación antes de anular; no se modificó nada.");}
+                }
                 // 4. Obtener las aplicaciones del pago.
                 List<Aplicacion> aplicaciones =
                         obtenerAplicaciones(con, idPago);
@@ -125,7 +131,7 @@ public class AnulacionPagoServiceV2 {
                 }
 
                 // 8. Registrar movimiento de reversión.
-                registrarReversion(
+                if(!historico)registrarReversion(
                         con,
                         idPrestamo,
                         idPago,
@@ -138,9 +144,11 @@ public class AnulacionPagoServiceV2 {
                         UPDATE cobro_operacion_v2
                         SET estado = 'CANCELADO',
                             detalle = 'Pago anulado; consultar movimiento de anulación'
-                        WHERE id_pago = ? AND estado = 'CONFIRMADO'
+                        WHERE (id_pago = ? OR referencia_operacion = (SELECT referencia_operacion FROM pago WHERE id_pago = ?))
+                          AND estado IN ('CONFIRMADO','PENDIENTE','REVISAR')
                         """)) {
                     ps.setLong(1, idPago);
+                    ps.setLong(2, idPago);
                     ps.executeUpdate();
                 }
 
@@ -148,6 +156,10 @@ public class AnulacionPagoServiceV2 {
                 // Una cuota o mora restaurada reabre el credito FINALIZADO.
                 new CierreCreditoServiceV2().conciliar(con, idPrestamo, idPago);
 
+                try(PreparedStatement ps=con.prepareStatement("UPDATE cobrador_comision_v2 SET estado='ANULADA' WHERE id_pago=? AND estado='PENDIENTE'")){
+                    ps.setLong(1,idPago);ps.executeUpdate();
+                }
+                AuditoriaOperadorV2.registrar(con,historico?"RECTIFICAR_ABONO_HISTORICO":"ANULAR_PAGO","pago",idPago,motivo);
                 // 10. Confirmar todos los cambios.
                 con.commit();
 

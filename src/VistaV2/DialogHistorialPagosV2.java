@@ -105,9 +105,10 @@ public class DialogHistorialPagosV2 extends JDialog {
         if (vista >= 0) {
             int fila = tabla.convertRowIndexToModel(vista);
             anulable = "CONFIRMADO".equals(modelo.getValueAt(fila, 4))
-                    && "V2".equals(modelo.getValueAt(fila, 6));
+                    && ("V2".equals(modelo.getValueAt(fila, 6))||"HISTORICO".equals(modelo.getValueAt(fila, 6)));
         }
-        btnAnular.setEnabled(!ocupado && anulable);
+        btnAnular.setText(vista>=0&&"HISTORICO".equals(modelo.getValueAt(tabla.convertRowIndexToModel(vista),6))?"Rectificar histórico":"Anular pago");
+        btnAnular.setEnabled(!ocupado && anulable && SeguridadV2.SesionV2.obtener()!=null && SeguridadV2.SesionV2.obtener().administrador());
         btnImprimir.setEnabled(!ocupado && anulable);
     }
 
@@ -178,7 +179,7 @@ public class DialogHistorialPagosV2 extends JDialog {
         if (ocupado || tabla.getSelectedRow()<0) return;
         int fila=tabla.convertRowIndexToModel(tabla.getSelectedRow());
         if (!"CONFIRMADO".equals(modelo.getValueAt(fila,4))
-                || !"V2".equals(modelo.getValueAt(fila,6))) return;
+                || !("V2".equals(modelo.getValueAt(fila,6))||"HISTORICO".equals(modelo.getValueAt(fila,6)))) return;
         long id=((Number)modelo.getValueAt(fila,0)).longValue();
         ocupado=true;
         actualizarBotones();
@@ -202,7 +203,8 @@ public class DialogHistorialPagosV2 extends JDialog {
         if (ocupado || tabla.getSelectedRow() < 0) return;
         int fila = tabla.convertRowIndexToModel(tabla.getSelectedRow());
         if (!"CONFIRMADO".equals(modelo.getValueAt(fila, 4))
-                || !"V2".equals(modelo.getValueAt(fila, 6))) return;
+                || !("V2".equals(modelo.getValueAt(fila, 6))||"HISTORICO".equals(modelo.getValueAt(fila, 6)))) return;
+        boolean historico="HISTORICO".equals(modelo.getValueAt(fila,6));
         long idPago = ((Number) modelo.getValueAt(fila, 0)).longValue();
         String importe = String.valueOf(modelo.getValueAt(fila, 3));
         String cuotas = String.valueOf(modelo.getValueAt(fila, 5));
@@ -216,7 +218,7 @@ public class DialogHistorialPagosV2 extends JDialog {
             return;
         }
         int confirmacion = JOptionPane.showConfirmDialog(this,
-                "¿ANULAR el pago N.º " + idPago + "?\n\nImporte: " + importe
+                (historico?"¿RECTIFICAR abono histórico (sin reversión de caja) N.º ":"¿ANULAR el pago N.º ") + idPago + "?\n\nImporte: " + importe
                 + "\nCuotas afectadas: " + cuotas
                 + "\n\nSe revertirán TODAS las aplicaciones y quedará registro de auditoría.",
                 "Confirmar anulación", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);

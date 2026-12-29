@@ -36,8 +36,16 @@ public final class CierreCreditoServiceV2 {
   if(nuevo.equals(estado))return Resultado.SIN_CAMBIOS;
   try(PreparedStatement p=c.prepareStatement("UPDATE prestamo SET estado_prestamo=? WHERE id_prestamo=?")){p.setString(1,nuevo);p.setInt(2,idPrestamo);if(p.executeUpdate()!=1)throw new SQLException("No se actualizo prestamo");}
   try(PreparedStatement p=c.prepareStatement("INSERT INTO prestamo_cierre_evento(id_prestamo,id_pago,estado_anterior,estado_nuevo,saldo_cuotas) VALUES(?,?,?,?,?)")){
-   p.setInt(1,idPrestamo);p.setLong(2,idPago);p.setString(3,estado);p.setString(4,nuevo);p.setBigDecimal(5,saldo);p.executeUpdate();}
+   p.setInt(1,idPrestamo);if(idPago>0)p.setLong(2,idPago);else p.setNull(2,Types.BIGINT);p.setString(3,estado);p.setString(4,nuevo);p.setBigDecimal(5,saldo);p.executeUpdate();}
   return pagado?Resultado.FINALIZADO:Resultado.REABIERTO;
+ }
+ /** Reparación explícita de un estado preexistente, no altera pagos ni cuotas. */
+ public Resultado revisarEstado(int id)throws SQLException{
+  AuditoriaOperadorV2.admin();
+  try(Connection c=ConexionV2.obtenerConexion()){
+   c.setAutoCommit(false);try{Resultado r=conciliar(c,id,0);AuditoriaOperadorV2.registrar(c,"REVISAR_CIERRE","prestamo",id,r.toString());c.commit();return r;}
+   catch(SQLException|RuntimeException ex){c.rollback();throw ex;}
+  }
  }
  public boolean estaFinalizado(int id) throws SQLException {
   try(Connection c=ConexionV2.obtenerConexion();PreparedStatement p=c.prepareStatement("SELECT estado_prestamo FROM prestamo WHERE id_prestamo=?")){

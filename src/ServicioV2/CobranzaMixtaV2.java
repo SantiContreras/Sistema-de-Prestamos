@@ -25,6 +25,20 @@ public final class CobranzaMixtaV2 {
    return new Vista(prestamo,sc,sm);
   }
  }
+ public String previsualizar(int prestamo,int idCuota,BigDecimal importe,LocalDate fecha)throws SQLException{
+  try(Connection c=ConexionV2.obtenerConexion()){
+   List<DistribuidorPagoMoraV2.Cuota> lista=new ArrayList<>();
+   for(Fila f:cuotas(c,prestamo,false)){
+    if(idCuota>0&&idCuota!=f.id)continue;
+    var e=mora.consultar(c,f.id,fecha);BigDecimal m=e.moraPendiente.add(e.moraPorDevengar);
+    if(f.saldo.signum()>0||m.signum()>0)lista.add(new DistribuidorPagoMoraV2.Cuota(f.id,f.saldo,m,f.prioridad));
+   }
+   var aplicaciones=DistribuidorPagoMoraV2.distribuir(lista,importe);
+   BigDecimal sc=BigDecimal.ZERO,sm=BigDecimal.ZERO;
+   for(var a:aplicaciones){sc=sc.add(a.cuota);sm=sm.add(a.mora);}
+   return "Aplicación estimada: cuotas $"+sc+" · mora $"+sm+" ("+aplicaciones.size()+" cuotas afectadas).";
+  }
+ }
  public long cobrar(int prestamo,BigDecimal importe,String referencia,LocalDate fecha) throws SQLException {
   return cobrarInterno(prestamo,0,importe,referencia,fecha);
  }
@@ -50,18 +64,25 @@ public final class CobranzaMixtaV2 {
   }
  }
  private long cobrarInterno(int prestamo,int cuotaElegida,BigDecimal importe,String referencia,LocalDate fecha) throws SQLException {
+  try(Connection c=ConexionV2.obtenerConexion()){
+   c.setAutoCommit(false);
+   try{long pago=cobrarEnTransaccion(c,prestamo,cuotaElegida,importe,referencia,fecha);c.commit();return pago;}
+   catch(SQLException|RuntimeException ex){c.rollback();throw ex;}
+  }
+ }
+ /** Sesión autenticada; el llamador confirma o revierte toda la transacción. */
+ public long cobrarEnTransaccion(Connection c,int prestamo,int cuotaElegida,BigDecimal importe,String referencia,LocalDate fecha)throws SQLException{
+  if(c.getAutoCommit())throw new SQLException("Se requiere transacción activa");
+  SeguridadV2.SesionV2.exigir();
   validar(prestamo,fecha);
   if(!LocalDate.now().equals(fecha))throw new SQLException("Cobro mixto solo admite fecha de hoy; evitar fechas retroactivas/futuras");
   if(importe==null||importe.signum()<=0||importe.scale()>2)throw new IllegalArgumentException("Importe invalido");
   if(referencia==null||referencia.isBlank()||referencia.length()>100)throw new IllegalArgumentException("Referencia invalida");
-  try(Connection c=ConexionV2.obtenerConexion()){
-   c.setAutoCommit(false);
-   try{
-    int cliente;
+    int cliente;String estadoPrestamo;
     try(PreparedStatement ps=c.prepareStatement("SELECT id_cliente,estado_prestamo FROM prestamo WHERE id_prestamo=? FOR UPDATE")){
      ps.setInt(1,prestamo);try(ResultSet rs=ps.executeQuery()){
       if(!rs.next())throw new SQLException("Prestamo inexistente");
-      if(!"VIGENTE".equalsIgnoreCase(rs.getString(2)))throw new SQLException("El prestamo no esta vigente");
+      estadoPrestamo=rs.getString(2);
       cliente=rs.getInt(1);
      }
     }
@@ -70,10 +91,18 @@ public final class CobranzaMixtaV2 {
       if(rs.next()){
        if(rs.getInt("id_cliente")!=cliente||rs.getBigDecimal("importe").compareTo(importe)!=0||!"CONFIRMADO".equals(rs.getString("estado"))||!pagoDelPrestamo(c,rs.getLong("id_pago"),prestamo)
           ||(cuotaElegida>0 && !pagoSoloCuota(c,rs.getLong("id_pago"),cuotaElegida)))throw new SQLException("Referencia usada para otra operacion");
-       long id=rs.getLong("id_pago");c.rollback();return id;
+       return rs.getLong("id_pago");
       }
      }
     }
+    if(referencia.startsWith("V2-RAPIDA-")){
+      try(PreparedStatement ps=c.prepareStatement("SELECT o.estado,o.importe,q.id_prestamo,o.id_cuota FROM cobro_operacion_v2 o JOIN cuota q ON q.id_cuota=o.id_cuota WHERE o.referencia_operacion=? FOR UPDATE")){
+       ps.setString(1,referencia);try(ResultSet r=ps.executeQuery()){
+        if(!r.next()||!"PENDIENTE".equals(r.getString(1))||r.getBigDecimal(2).compareTo(importe)!=0||r.getInt(3)!=prestamo||(cuotaElegida>0&&r.getInt(4)!=cuotaElegida))throw new SQLException("Operación sin autorización pendiente válida");
+       }
+      }
+    }
+    if(!"VIGENTE".equalsIgnoreCase(estadoPrestamo))throw new SQLException("El prestamo no esta vigente");
     List<Fila> filas=cuotas(c,prestamo,true);List<DistribuidorPagoMoraV2.Cuota> saldos=new ArrayList<>();
     for(Fila f:filas){
      if(cuotaElegida>0 && f.id!=cuotaElegida)continue;
@@ -109,9 +138,8 @@ public final class CobranzaMixtaV2 {
      ps.setInt(1,prestamo);ps.setLong(2,pago);ps.setBigDecimal(3,importe);ps.executeUpdate();
     }
     new CierreCreditoServiceV2().conciliar(c,prestamo,pago);
-    c.commit();return pago;
-   }catch(SQLException|RuntimeException ex){c.rollback();throw ex;}finally{c.setAutoCommit(true);}
-  }
+    AuditoriaOperadorV2.registrar(c,"COBRAR_PAGO","pago",pago,"Préstamo #"+prestamo+"; referencia="+referencia);
+    return pago;
  }
  private static boolean pagoSoloCuota(Connection c,long pago,int cuota) throws SQLException {
   String sql="SELECT COUNT(*) total, SUM(CASE WHEN id_cuota=? THEN 1 ELSE 0 END) propios FROM (SELECT id_cuota FROM pago_aplicacion WHERE id_pago=? UNION SELECT id_cuota FROM mora_movimiento WHERE id_pago=? AND tipo='COBRO') t";
@@ -129,7 +157,7 @@ public final class CobranzaMixtaV2 {
  }
  private static void validar(int p,LocalDate f){if(p<=0||f==null)throw new IllegalArgumentException("Prestamo o fecha invalida");}
  private static List<Fila> cuotas(Connection c,int prestamo,boolean bloquear) throws SQLException {
-  String sql="SELECT c.id_cuota,c.saldocuota,v.mora_orden_cobro FROM cuota c JOIN prestamo_condicion pc ON pc.id_prestamo=c.id_prestamo JOIN plan_financiacion_version v ON v.id_version=pc.id_version WHERE c.id_prestamo=? ORDER BY c.id_cuota"+(bloquear?" FOR UPDATE":"");
+  String sql="SELECT c.id_cuota,c.saldocuota,v.mora_orden_cobro FROM cuota c JOIN prestamo_condicion pc ON pc.id_prestamo=c.id_prestamo JOIN plan_financiacion_version v ON v.id_version=pc.id_version WHERE c.id_prestamo=? ORDER BY c.fechapago,c.numero_cuota,c.id_cuota"+(bloquear?" FOR UPDATE":"");
   List<Fila> out=new ArrayList<>();try(PreparedStatement ps=c.prepareStatement(sql)){
    ps.setInt(1,prestamo);try(ResultSet rs=ps.executeQuery()){
     while(rs.next())out.add(new Fila(rs.getInt(1),rs.getBigDecimal(2),rs.getString(3)));

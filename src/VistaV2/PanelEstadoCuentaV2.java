@@ -364,7 +364,7 @@ public class PanelEstadoCuentaV2 extends JPanel {
             "Estado",
             "Mora registrada",
             "Mora a devengar",
-            "Mora exigible"
+            "Mora exigible", "Situación", "Estado mora"
         });
 
         tablaCuotas = crearTabla(modeloCuotas);
@@ -384,10 +384,11 @@ public class PanelEstadoCuentaV2 extends JPanel {
                         new EstadoRenderer());
 
         configurarColumnasNumericas(tablaCuotas, 6, 7, 8);
+        tablaCuotas.putClientProperty("prestamin.agenda.columna",10);
         tablaCuotas.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         for (int col = 0; col < tablaCuotas.getColumnCount(); col++) {
             tablaCuotas.getColumnModel().getColumn(col).setPreferredWidth(
-                    new int[]{65, 95, 105, 105, 105, 90, 112, 112, 112}[col]);
+                    new int[]{65, 95, 105, 105, 105, 90, 112, 112, 112, 130, 110}[col]);
         }
         tablaCuotas.setPreferredScrollableViewportSize(new Dimension(790, 160));
         tablaCuotas.setSelectionMode(
@@ -761,10 +762,12 @@ public class PanelEstadoCuentaV2 extends JPanel {
                 moneda.format(c.importe),
                 moneda.format(c.abonado),
                 moneda.format(c.saldo),
-                c.estado,
+                c.saldo.signum()==0?"PAGADA":c.abonado.signum()>0?"PARCIAL":"PENDIENTE",
                 moneda.format(registrada),
                 moneda.format(porDevengar),
-                moneda.format(registrada.add(porDevengar))
+                moneda.format(registrada.add(porDevengar)),
+                ServicioV2.AgendaCuotasV2.situacion(c.vencimiento,java.time.LocalDate.now(),c.saldo,me==null?null:registrada.add(porDevengar)),
+                me==null?"REVISAR":!me.habilitada?"NO APLICA":registrada.add(porDevengar).signum()>0?"PENDIENTE":"AL DÍA"
             });
 
             if ("PAGADA".equalsIgnoreCase(c.estado)) {

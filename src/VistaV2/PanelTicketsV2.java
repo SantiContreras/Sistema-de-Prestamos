@@ -1017,7 +1017,7 @@ public class PanelTicketsV2 extends JPanel {
     private static class CuotasModel extends AbstractTableModel {
         private static final String[] COLUMNAS = {
             "Elegir", "Cuota", "Cliente", "DNI", "Vencimiento",
-            "Importe", "Saldo", "Préstamo", "Ticket"
+            "Importe", "Cuota + mora", "Préstamo", "Ticket"
         };
         private final List<TicketV2> datos = new ArrayList<>();
         private final Map<Integer, Boolean> marcados = new HashMap<>();

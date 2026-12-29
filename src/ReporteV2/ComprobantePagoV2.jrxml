@@ -397,7 +397,7 @@
         <textElement textAlignment="Left" verticalAlignment="Middle">
           <font fontName="SansSerif" size="8" isBold="true"/>
         </textElement>
-        <text>PRÓXIMO VENCIMIENTO</text>
+        <text>PRIMERA DEUDA PENDIENTE</text>
       </staticText>
       <textField isBlankWhenNull="true">
         <reportElement x="281" y="115" width="245" height="23" uuid="723d38dc-092c-4e10-bfc8-4d204a3eb9f2" forecolor="#164578"/>
@@ -417,7 +417,7 @@
         <textElement textAlignment="Left" verticalAlignment="Middle">
           <font fontName="SansSerif" size="8" isBold="true"/>
         </textElement>
-        <text>IMPORTE PRÓXIMA CUOTA</text>
+        <text>IMPORTE CUOTA + MORA</text>
       </staticText>
       <textField isBlankWhenNull="true">
         <reportElement x="9" y="171" width="245" height="23" uuid="991134ec-d373-40d4-b17c-e769fd0bb6be" forecolor="#164578"/>

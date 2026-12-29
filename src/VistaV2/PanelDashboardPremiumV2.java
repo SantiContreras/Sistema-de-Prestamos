@@ -36,6 +36,7 @@ public class PanelDashboardPremiumV2 extends JPanel {
     private final JPanel collectors = new JPanel();
     private final JComboBox<String> period = new JComboBox<>(new String[]{"Últimos 30 días", "Últimos 7 días", "Este mes"});
     private final JLabel status = new JLabel("Consultando datos...");
+    private final JLabel prioridadHoy = new JLabel("Por cobrar hoy: consultando…");
     private int days = 30;
     private JPanel cardsResponsive, chartsResponsive, bottomResponsive;
     private int lastLayoutMode = -1;
@@ -72,24 +73,27 @@ public class PanelDashboardPremiumV2 extends JPanel {
         body.setBorder(new EmptyBorder(8, 18, 18, 18));
         JPanel toolbar = new JPanel(new BorderLayout());
         toolbar.setOpaque(false);
-        JLabel title = new JLabel("Resumen financiero en tiempo real");
-        title.setForeground(NAVY);
-        title.setFont(new Font("SansSerif", Font.BOLD, 15));
-        toolbar.add(title, BorderLayout.WEST);
+        prioridadHoy.setForeground(NAVY);
+        prioridadHoy.setFont(new Font("SansSerif", Font.BOLD, 14));
+        JPanel hoyInfo=PremiumUIV2.limpio(new BorderLayout(0,2));
+        hoyInfo.add(prioridadHoy,BorderLayout.NORTH);
+        JLabel detalleHoy=new JLabel("Incluye atrasadas · cuota y mora");detalleHoy.setForeground(MUTED);detalleHoy.setFont(PremiumUIV2.fuente(Font.PLAIN,11));hoyInfo.add(detalleHoy,BorderLayout.SOUTH);
+        toolbar.add(hoyInfo, BorderLayout.CENTER);
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.RIGHT, 9, 0));
         filters.setOpaque(false);
-        filters.add(period);
+        JButton agenda=PremiumUIV2.boton("Ir a agenda",PremiumUIV2.AZUL,"calendario");agenda.addActionListener(e->{if(SwingUtilities.getWindowAncestor(this) instanceof PrincipalV2 principal)principal.abrirAgenda();});filters.add(agenda);filters.add(period);
         JButton refresh = new JButton("Actualizar ↻");
         refresh.setBackground(new Color(33, 94, 160));
         refresh.setForeground(Color.WHITE);
         refresh.setFocusPainted(false);
         filters.add(refresh);
         toolbar.add(filters, BorderLayout.EAST);
+        DisenoAdaptativoV2.apilarAcciones(toolbar,hoyInfo,filters,800);
         body.add(toolbar);
         body.add(Box.createVerticalStrut(12));
         JPanel cards = new JPanel(new GridLayout(1, 4, 12, 0));
         cards.setOpaque(false);
-        String[] labels = {"CAPITAL PRESTADO", "SALDO PENDIENTE", "COBRADO EN EL PERÍODO", "CUOTAS VENCIDAS"};
+        String[] labels = {"CAPITAL CONTRACTUAL", "SALDO CUOTAS", "COBRADO EN EL PERÍODO", "CUOTAS VENCIDAS"};
         Color[] accent = {BLUE, GREEN, ORANGE, PURPLE};
         Color[] pale = {new Color(226, 240, 255), new Color(226, 248, 236), new Color(255, 241, 225), new Color(241, 233, 255)};
         String[] symbols = {"dinero", "saldo", "cobro", "calendario"};
@@ -238,7 +242,8 @@ public class PanelDashboardPremiumV2 extends JPanel {
     private static class Snapshot {
 
         double capital, saldo, cobrado, vencidoAmount;
-        long vencidas, loans, clients, paidInstallments;
+        long vencidas, loans, clients, paidInstallments,revisar;
+        ServicioV2.AgendaOperativaV2.Resumen prioridad;
         double[] series = new double[10];
         String[] labels = new String[10];
         java.util.List<String[]> movements = new ArrayList<>();
@@ -246,7 +251,9 @@ public class PanelDashboardPremiumV2 extends JPanel {
     }
 
     private void reload() {
+        final int periodoDias=days;
         status.setText("Actualizando indicadores...");
+        prioridadHoy.setText("Por cobrar hoy: consultando…");
         new SwingWorker<Snapshot, Void>() {
             protected Snapshot doInBackground() throws Exception {
                 Snapshot d = new Snapshot();
@@ -257,10 +264,14 @@ public class PanelDashboardPremiumV2 extends JPanel {
                     d.vencidoAmount = query(c, "SELECT COALESCE(SUM(saldocuota),0) FROM cuota WHERE fechapago<CURRENT_DATE() AND saldocuota>0");
                     d.loans = (long) query(c, "SELECT COUNT(*) FROM prestamo");
                     d.clients = (long) query(c, "SELECT COUNT(*) FROM cliente");
-                    LocalDate start = days == 0 ? LocalDate.now().withDayOfMonth(1) : LocalDate.now().minusDays(days - 1);
+                    LocalDate start = periodoDias == 0 ? LocalDate.now().withDayOfMonth(1) : LocalDate.now().minusDays(periodoDias - 1);
                     LocalDate end = LocalDate.now().plusDays(1);
                     Timestamp from = Timestamp.valueOf(start.atStartOfDay()), to = Timestamp.valueOf(end.atStartOfDay());
-                    d.cobrado = query(c, "SELECT COALESCE(SUM(importe),0) FROM pago WHERE estado='CONFIRMADO' AND fecha_pago>=? AND fecha_pago<?", from, to);
+                    d.cobrado = query(c, "SELECT COALESCE(SUM(importe),0) FROM pago WHERE estado='CONFIRMADO' AND origen<>'HISTORICO' AND fecha_pago>=? AND fecha_pago<?", from, to);
+                    LocalDate hoy=LocalDate.now();
+                    var cartera=new ServicioV2.AgendaCuotasV2().consultar(c,hoy);
+                    d.prioridad=ServicioV2.AgendaOperativaV2.resumir(ServicioV2.AgendaOperativaV2.agrupar(cartera,ServicioV2.AgendaOperativaV2.Periodo.PARA_COBRAR,hoy));
+                    d.revisar=ServicioV2.AgendaOperativaV2.resumir(ServicioV2.AgendaOperativaV2.agrupar(cartera,ServicioV2.AgendaOperativaV2.Periodo.REVISAR,hoy)).cuotas();
                     d.paidInstallments = (long) query(c, "SELECT COUNT(*) FROM cuota WHERE saldocuota<=0");
                     int range = (int) java.time.temporal.ChronoUnit.DAYS.between(start, end);
                     int buckets = d.series.length;
@@ -268,7 +279,7 @@ public class PanelDashboardPremiumV2 extends JPanel {
                         LocalDate day = start.plusDays((long) i * range / buckets);
                         d.labels[i] = day.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
                     }
-                    try (PreparedStatement p = c.prepareStatement("SELECT DATE(fecha_pago), SUM(importe) FROM pago WHERE estado='CONFIRMADO' AND fecha_pago>=? AND fecha_pago<? GROUP BY DATE(fecha_pago) ORDER BY DATE(fecha_pago)")) {
+                    try (PreparedStatement p = c.prepareStatement("SELECT DATE(fecha_pago), SUM(importe) FROM pago WHERE estado='CONFIRMADO' AND origen<>'HISTORICO' AND fecha_pago>=? AND fecha_pago<? GROUP BY DATE(fecha_pago) ORDER BY DATE(fecha_pago)")) {
                         p.setTimestamp(1, from);
                         p.setTimestamp(2, to);
                         try (ResultSet r = p.executeQuery()) {
@@ -280,7 +291,7 @@ public class PanelDashboardPremiumV2 extends JPanel {
                             }
                         }
                     }
-                    try (PreparedStatement p = c.prepareStatement("SELECT referencia_operacion, importe, fecha_pago FROM pago WHERE estado='CONFIRMADO' ORDER BY fecha_pago DESC LIMIT 7"); ResultSet r = p.executeQuery()) {
+                    try (PreparedStatement p = c.prepareStatement("SELECT referencia_operacion, importe, fecha_pago FROM pago WHERE estado='CONFIRMADO' AND origen<>'HISTORICO' ORDER BY fecha_pago DESC LIMIT 7"); ResultSet r = p.executeQuery()) {
                         while (r.next()) {
                             d.movements.add(new String[]{r.getString(1), money(r.getDouble(2)), r.getTimestamp(3).toString().substring(0, 16)});
                         }
@@ -298,14 +309,16 @@ public class PanelDashboardPremiumV2 extends JPanel {
 
             protected void done() {
                 try {
-                    Snapshot d = get();
+                    Snapshot d = get();if(periodoDias!=days)return;
+                    prioridadHoy.setText("Por cobrar hoy: "+d.prioridad.cuotas()+" cuotas · "+NumberFormat.getCurrencyInstance(AR).format(d.prioridad.conocido())+(d.prioridad.revisar()>0?" + revisar":""));
+                    prioridadHoy.setToolTipText(d.prioridad.prestamos()+" préstamos · incluye vencidas y del día · total conocido; "+d.prioridad.revisar()+" a revisar");
                     metrics[0].setText(money(d.capital));
                     metrics[1].setText(money(d.saldo));
                     metrics[2].setText(money(d.cobrado));
                     metrics[3].setText(number(d.vencidas));
                     footers[0].setText(number(d.loans) + " préstamos registrados");
                     footers[1].setText("Saldo de cuotas por cobrar");
-                    footers[2].setText(days == 0 ? "Cobros confirmados de este mes" : "Pagos confirmados · período seleccionado");
+                    footers[2].setText(days == 0 ? "Cobros del mes sin históricos" : "Cobros confirmados sin históricos");
                     footers[3].setText(money(d.vencidoAmount) + " vencido");
                     donut.setData(d.saldo - d.vencidoAmount, d.vencidoAmount, d.saldo);
                     line.setData(d.series, d.labels);
@@ -315,7 +328,8 @@ public class PanelDashboardPremiumV2 extends JPanel {
                     indicators.addRow(new Object[]{"Cuotas canceladas", number(d.paidInstallments)});
                     indicators.addRow(new Object[]{"Importe cobrado", money(d.cobrado)});
                     indicators.addRow(new Object[]{"Clientes registrados", number(d.clients)});
-                    indicators.addRow(new Object[]{"Cuotas vencidas", number(d.vencidas)});
+                    indicators.addRow(new Object[]{"Cuotas vencidas (saldo contractual)", number(d.vencidas)});
+                    indicators.addRow(new Object[]{"Cuotas a revisar",number(d.revisar)});
                     activity.setRowCount(0);
                     for (String[] row : d.movements) {
                         activity.addRow(row);
@@ -385,6 +399,7 @@ public class PanelDashboardPremiumV2 extends JPanel {
                     collectors.repaint();
                     status.setText("Datos actualizados · " + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + " · Solo lectura");
                 } catch (Exception ex) {
+                    prioridadHoy.setText("Por cobrar hoy: sin datos confirmados");
                     status.setText("No se pudieron cargar los indicadores: " + ex.getCause());
                 }
             }

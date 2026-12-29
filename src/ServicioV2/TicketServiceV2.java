@@ -195,6 +195,8 @@ public class TicketServiceV2 {
                     + idCuota + " no está vigente.");
         }
 
+        var mora=new MoraMixtaServiceV2().consultar(cn,idCuota,LocalDate.now());
+        saldo=saldo.add(mora.moraPendiente).add(mora.moraPorDevengar);
         if (saldo == null
                 || saldo.compareTo(BigDecimal.ZERO) <= 0) {
 

@@ -172,6 +172,12 @@ public class ComprobantePagoServiceV2 {
             params.put("IMPORTE_PROXIMA_CUOTA","—");
             params.put("PORCENTAJE_PAGADO","—");
             params.put("OPERADOR","");
+            String origenPago=consultaEscalar(con,"SELECT origen FROM pago WHERE id_pago=? AND estado='CONFIRMADO'",idPago);
+            if(origenPago==null)throw new SQLException("El pago no está confirmado.");
+            String operador=consultaEscalar(con,"SELECT CONCAT_WS(' ',u.nombre,u.apellido) FROM auditoria_operacion a JOIN usuario_v2 u ON u.id_usuario=a.id_usuario WHERE a.entidad='pago' AND a.entidad_id=? AND a.accion IN ('COBRAR_PAGO','IMPORTAR_ABONO_HISTORICO') ORDER BY a.id_auditoria LIMIT 1",idPago);
+            if(operador!=null)params.put("OPERADOR",operador);
+            if("HISTORICO".equals(origenPago)){params.put("REFERENCIA",String.valueOf(params.get("REFERENCIA"))+" · HISTÓRICO (sin caja actual)");}
+
             if (prestamos.size()==1) {
                 long id=prestamos.iterator().next();
                 String sqlResumen="SELECT COUNT(*) AS cantidad,"
@@ -203,17 +209,18 @@ public class ComprobantePagoServiceV2 {
                     catch(NumberFormatException ignore) { /* conservar guion */ }
                 }
                 String orden=venc==null?"numero_cuota":venc+",numero_cuota";
-                String sqlProxima="SELECT numero_cuota,montocuota,saldocuota,"
-                    +(venc==null?"NULL":venc)+" AS vence FROM cuota "
-                    +"WHERE id_prestamo=? AND saldocuota>0 ORDER BY "+orden+" LIMIT 1";
-                try (PreparedStatement ps=con.prepareStatement(sqlProxima)) {
-                    ps.setLong(1,id);
-                    try(ResultSet rs=ps.executeQuery()) { if(rs.next()) {
-                        params.put("PROXIMA_CUOTA","#"+rs.getInt("numero_cuota"));
-                        params.put("PROXIMO_VENCIMIENTO",fecha(rs.getObject("vence")));
-                        params.put("IMPORTE_PROXIMA_CUOTA",dinero(rs.getBigDecimal("saldocuota")));
-                    } }
+                String sqlProxima="SELECT id_cuota,numero_cuota,saldocuota,"+(venc==null?"NULL":venc)+" AS vence FROM cuota WHERE id_prestamo=? ORDER BY "+orden;
+                BigDecimal moraTotal=BigDecimal.ZERO;boolean primeraDeuda=true,errorMora=false;
+                try(PreparedStatement ps=con.prepareStatement(sqlProxima)){
+                    ps.setLong(1,id);try(ResultSet rs=ps.executeQuery()){while(rs.next()){
+                        BigDecimal m;try{var e=new MoraMixtaServiceV2().consultar(con,rs.getInt(1),java.time.LocalDate.now());m=e.moraPendiente.add(e.moraPorDevengar);}catch(SQLException|RuntimeException ex){errorMora=true;continue;}
+                        moraTotal=moraTotal.add(m);BigDecimal deuda=rs.getBigDecimal("saldocuota").add(m);
+                        if(primeraDeuda&&deuda.signum()>0){primeraDeuda=false;params.put("PROXIMA_CUOTA","#"+rs.getInt("numero_cuota"));params.put("PROXIMO_VENCIMIENTO","#"+rs.getInt("numero_cuota")+" · "+fecha(rs.getObject("vence")));params.put("IMPORTE_PROXIMA_CUOTA",dinero(deuda));}
+                    }}
                 }
+                if(errorMora){params.put("SALDO_TOTAL","REVISAR MORA");params.put("IMPORTE_PROXIMA_CUOTA","REVISAR");params.put("PROXIMO_VENCIMIENTO","REVISAR");}
+                else params.put("SALDO_TOTAL",dinero(saldo.add(moraTotal))); 
+
             }
         }
         try (InputStream in=getClass().getResourceAsStream("/ReporteV2/ComprobantePagoV2.jrxml")) {

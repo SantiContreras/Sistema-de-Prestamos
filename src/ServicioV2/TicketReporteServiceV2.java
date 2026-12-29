@@ -97,7 +97,10 @@ public class TicketReporteServiceV2 {
                     f.put("vencimiento", rs.getDate("fechapago").toLocalDate().format(FECHA));
                     f.put("formaPago", limpio(rs.getString("formapago")));
                     f.put("importeCuota", dinero(rs.getBigDecimal("montocuota")));
-                    f.put("saldoCuota", dinero(rs.getBigDecimal("saldocuota")));
+                    var me=new MoraMixtaServiceV2().consultar(cn,rs.getInt("id_cuota"),LocalDate.now());
+                    BigDecimal deuda=rs.getBigDecimal("saldocuota").add(me.moraPendiente).add(me.moraPorDevengar);
+                    if(deuda.signum()==0)continue;
+                    f.put("saldoCuota", dinero(deuda));
                     f.put("saldoPrestamo", dinero(rs.getBigDecimal("saldo_prestamo")));
                     filas.add(f);
                 }
@@ -137,7 +140,7 @@ public class TicketReporteServiceV2 {
              WHERE t.estado <> 'CANCELADO'
             """ + (idCuota == null
                 ? " AND l.fecha_desde = ? AND l.fecha_hasta = ? AND t.origen = 'SEMANA' "
-                  + " AND q.fechapago BETWEEN ? AND ? AND q.saldocuota > 0 "
+                  + " AND q.fechapago BETWEEN ? AND ? "
                 : " AND t.id_cuota = ? ")
                 + (idCuota == null
                     ? " ORDER BY q.fechapago, c.apellido, c.nombre, q.numero_cuota "
@@ -170,7 +173,10 @@ public class TicketReporteServiceV2 {
                     f.put("formaPago", limpio(rs.getString("formapago")));
                     f.put("importeCuota", dinero(rs.getBigDecimal("montocuota")));
                     // Saldo ACTUAL, no el histórico del momento de generación.
-                    f.put("saldoCuota", dinero(rs.getBigDecimal("saldocuota")));
+                    var me=new MoraMixtaServiceV2().consultar(cn,rs.getInt("id_cuota"),LocalDate.now());
+                    BigDecimal deuda=rs.getBigDecimal("saldocuota").add(me.moraPendiente).add(me.moraPorDevengar);
+                    if(deuda.signum()==0)continue;
+                    f.put("saldoCuota", dinero(deuda));
                     f.put("saldoPrestamo", dinero(rs.getBigDecimal("saldo_prestamo")));
                     filas.add(f);
                     if (idCuota != null) break;

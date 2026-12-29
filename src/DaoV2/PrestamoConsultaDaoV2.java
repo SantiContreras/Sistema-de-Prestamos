@@ -14,15 +14,17 @@ public class PrestamoConsultaDaoV2 {
 
         public final int id;
         public final String nombre;
+        public final String dni;
 
         public Cliente(int id, String nombre) {
-            this.id = id;
-            this.nombre = nombre;
+            this(id,nombre,"");
+        }
+        public Cliente(int id,String nombre,String dni){this.id=id;this.nombre=nombre;this.dni=dni==null?"":dni;
         }
 
         @Override
         public String toString() {
-            return nombre + " (#" + id + ")";
+            return nombre + " · DNI "+dni+" (#" + id + ")";
         }
     }
 
@@ -30,7 +32,8 @@ public class PrestamoConsultaDaoV2 {
 
         public final int idVersion, numeroVersion, cuotas;
         public final String nombre, tipo, frecuencia, periodo, metodo;
-        public final BigDecimal tasa;
+        public final BigDecimal tasa,tasaMora,topeMora;
+        public final boolean mora,retro;public final int gracia;
 
         public Plan(ResultSet r) throws SQLException {
             idVersion = r.getInt("id_version");
@@ -41,7 +44,7 @@ public class PrestamoConsultaDaoV2 {
             frecuencia = r.getString("frecuencia_pago");
             periodo = r.getString("periodo_tasa");
             metodo = r.getString("metodo_calculo");
-            tasa = r.getBigDecimal("tasa_porcentaje");
+            tasa = r.getBigDecimal("tasa_porcentaje");mora=r.getBoolean("mora_habilitada");tasaMora=r.getBigDecimal("mora_tasa_diaria");topeMora=r.getBigDecimal("mora_tope_porcentaje");gracia=r.getInt("mora_dias_gracia");retro="RETROACTIVA".equals(r.getString("mora_inicio"));
         }
 
         @Override
@@ -84,11 +87,11 @@ public class PrestamoConsultaDaoV2 {
     }
 
     public List<Cliente> clientes() throws SQLException {
-        String sql = "SELECT id_cliente,nombre,apellido FROM cliente WHERE UPPER(COALESCE(estado,'ACTIVO')) NOT IN ('INACTIVO','BAJA') ORDER BY apellido,nombre";
+        String sql = "SELECT id_cliente,nombre,apellido,dni FROM cliente WHERE UPPER(COALESCE(estado,'ACTIVO')) NOT IN ('INACTIVO','BAJA') ORDER BY apellido,nombre";
         List<Cliente> lista = new ArrayList<>();
         try (Connection c = conectar(); PreparedStatement ps = c.prepareStatement(sql); ResultSet r = ps.executeQuery()) {
             while (r.next()) {
-                lista.add(new Cliente(r.getInt(1), (r.getString(3) == null ? "" : r.getString(3) + " ") + (r.getString(2) == null ? "" : r.getString(2))));
+                lista.add(new Cliente(r.getInt(1), (r.getString(3) == null ? "" : r.getString(3) + " ") + (r.getString(2) == null ? "" : r.getString(2)),r.getString(4)));
             }
         }
         return lista;
@@ -117,7 +120,7 @@ public class PrestamoConsultaDaoV2 {
     public List<Plan> planesParaMigracion(java.time.LocalDate fecha) throws SQLException {
         String sql = "SELECT p.nombre,p.tipo_producto,v.* FROM plan_financiacion p "
             + "JOIN plan_financiacion_version v ON v.id_plan=p.id_plan "
-            + "WHERE (p.activo=1 OR (p.activo=0 AND p.descripcion='Reconstrucción contractual histórica; no disponible para préstamos nuevos')) ORDER BY CASE WHEN v.vigencia_desde<=? "
+            + "ORDER BY CASE WHEN v.vigencia_desde<=? "
             + "AND (v.vigencia_hasta IS NULL OR v.vigencia_hasta>=?) THEN 0 ELSE 1 END, "
             + "p.nombre,v.numero_version DESC";
         List<Plan> lista = new ArrayList<>();
@@ -140,18 +143,19 @@ public class PrestamoConsultaDaoV2 {
         }
     }
 
-    public List<PrestamoFila> listar(String filtro) throws SQLException {
+    public List<PrestamoFila> listar(String filtro) throws SQLException {return listar(filtro,"Todos");}
+    public List<PrestamoFila> listar(String filtro,String estado) throws SQLException {
         String sql = "SELECT p.id_prestamo,p.id_cliente,CONCAT(COALESCE(c.apellido,''),' ',COALESCE(c.nombre,'')) cliente,"
                 + "p.estado_prestamo,p.formapago,p.cantidad_cuotas,p.monto,p.totalpagar,p.tipo_prestamo,b.descripcion_bien,COALESCE((SELECT SUM(v.pendiente) FROM vw_saldo_cuota v WHERE v.id_prestamo=p.id_prestamo),0) saldo "
                 + "FROM prestamo p JOIN cliente c ON c.id_cliente=p.id_cliente LEFT JOIN prestamo_bien_v2 b ON b.id_prestamo=p.id_prestamo "
-                + "WHERE CAST(p.id_prestamo AS CHAR) LIKE ? OR CONCAT(COALESCE(c.apellido,''),' ',COALESCE(c.nombre,'')) LIKE ? OR COALESCE(b.descripcion_bien,'') LIKE ? OR p.tipo_prestamo LIKE ? ORDER BY p.id_prestamo DESC LIMIT 500";
+                + "WHERE (CAST(p.id_prestamo AS CHAR) LIKE ? OR CONCAT(COALESCE(c.apellido,''),' ',COALESCE(c.nombre,'')) LIKE ? OR COALESCE(b.descripcion_bien,'') LIKE ? OR p.tipo_prestamo LIKE ? OR COALESCE(c.dni,'') LIKE ?) AND (?='Todos' OR p.estado_prestamo=?) ORDER BY p.id_prestamo DESC LIMIT 500";
         List<PrestamoFila> lista = new ArrayList<>();
         String q = "%" + (filtro == null ? "" : filtro.trim()) + "%";
         try (Connection c = conectar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, q);
             ps.setString(2, q);
             ps.setString(3, q);
-            ps.setString(4, q);
+            ps.setString(4, q);ps.setString(5,q);ps.setString(6,estado);ps.setString(7,"Vigentes".equals(estado)?"VIGENTE":"FINALIZADO");
             try (ResultSet r = ps.executeQuery()) {
                 while (r.next()) {
                     lista.add(new PrestamoFila(r));
