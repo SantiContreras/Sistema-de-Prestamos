@@ -20,7 +20,7 @@ public final class ScrollbarModernaV2 {
     private static void configurar(JScrollBar bar, Color fondo) {
         bar.setUI(new BasicScrollBarUI() {
             @Override protected void configureScrollBarColors() {
-                thumbColor = new Color(132, 158, 185);
+                thumbColor = new Color(159, 151, 198);
                 trackColor = fondo;
             }
             @Override protected JButton createDecreaseButton(int orientation) { return sinFlecha(); }
@@ -42,7 +42,7 @@ public final class ScrollbarModernaV2 {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                         RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(isThumbRollover() ? new Color(77, 118, 162) : new Color(132, 158, 185));
+                g2.setColor(isThumbRollover() ? new Color(91, 71, 167) : new Color(159, 151, 198));
                 if (scrollbar.getOrientation() == Adjustable.VERTICAL)
                     g2.fillRoundRect(r.x + 3, r.y + 2, Math.max(3, r.width - 6),
                             Math.max(2, r.height - 4), 8, 8);

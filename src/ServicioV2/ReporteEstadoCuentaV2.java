@@ -88,6 +88,6 @@ public class ReporteEstadoCuentaV2 {
             if (in == null) throw new JRException("Plantilla faltante: " + nombre);
             plantilla = (JasperReport) JRLoader.loadObject(in);
         } catch (java.io.IOException ex) { throw new JRException(ex); }
-        return JasperFillManager.fillReport(plantilla, params, con);
+        return ReportesPremiumV2.aplicar(JasperFillManager.fillReport(plantilla, params, con));
     }
 }

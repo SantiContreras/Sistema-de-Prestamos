@@ -115,7 +115,7 @@ public final class ReporteOtorgamientoV2 {
                 JasperCompileManager.compileReport(new ByteArrayInputStream(jrxml.getBytes(StandardCharsets.UTF_8))),
                 params, con);
             if (print.getPages().isEmpty()) throw new SQLException("No existe el préstamo o no tiene cuotas: " + idPrestamo);
-            return print;
+            return ReportesPremiumV2.aplicar(print);
         }
     }
 }

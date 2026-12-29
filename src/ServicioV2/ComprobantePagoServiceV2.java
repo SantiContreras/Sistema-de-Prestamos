@@ -219,10 +219,10 @@ public class ComprobantePagoServiceV2 {
         try (InputStream in=getClass().getResourceAsStream("/ReporteV2/ComprobantePagoV2.jrxml")) {
             if(in==null) throw new JRException("Falta src/ReporteV2/ComprobantePagoV2.jrxml");
             JasperReport reporte=PlantillasJasperV2.cargar("ComprobantePagoV2");
-            return JasperFillManager.fillReport(reporte,params,new JRMapCollectionDataSource(filas));
+            return ReportesPremiumV2.aplicar(JasperFillManager.fillReport(reporte,params,new JRMapCollectionDataSource(filas)));
         } catch(java.io.IOException ex) {throw new JRException("Error al cerrar plantilla",ex);}
     }
     public void mostrarVistaPrevia(long idPago) throws SQLException,JRException {
-        JasperViewer.viewReport(preparar(idPago),false);
+        VistaV2.VisorReportePremiumV2.mostrar(preparar(idPago),false);
     }
 }

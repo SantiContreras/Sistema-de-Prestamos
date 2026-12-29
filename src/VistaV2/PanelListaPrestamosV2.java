@@ -26,7 +26,8 @@ public class PanelListaPrestamosV2 extends JPanel {
     private final JTable tabla=new JTable(modelo);
     private final JButton imprimir=PrestaminEstiloV2.boton("Imprimir comprobante", PrestaminEstiloV2.AZUL);
     private boolean imprimiendo=false;
-    public PanelListaPrestamosV2(){
+    public PanelListaPrestamosV2() { this(true); }
+    PanelListaPrestamosV2(boolean consultarDatos) {
         setLayout(new BorderLayout(0,12));setBackground(PrestaminEstiloV2.FONDO);
         setBorder(new EmptyBorder(12,18,16,18));
         JPanel filtros=PrestaminEstiloV2.tarjeta(new BorderLayout(12,0));
@@ -69,7 +70,7 @@ public class PanelListaPrestamosV2 extends JPanel {
         JScrollPane scroll=new JScrollPane(tabla);scroll.setBorder(BorderFactory.createLineBorder(PrestaminEstiloV2.BORDE));
         contenido.add(scroll,BorderLayout.CENTER);add(contenido,BorderLayout.CENTER);
         estado.setForeground(PrestaminEstiloV2.OSCURO);estado.setFont(new Font("Segoe UI",Font.BOLD,12));
-        add(estado,BorderLayout.SOUTH);cargar();
+        add(estado,BorderLayout.SOUTH);if(consultarDatos)cargar();
     }
     private void actualizarBotonImprimir(){
         imprimir.setEnabled(!imprimiendo && tabla.getSelectedRow()>=0);
@@ -82,7 +83,7 @@ public class PanelListaPrestamosV2 extends JPanel {
         try {
             if(!new ServicioV2.CierreCreditoServiceV2().estaFinalizado(id))throw new java.sql.SQLException("El préstamo ya no figura finalizado. Actualizá el listado.");
             JasperPrint jp=new ServicioV2.ReporteCancelacionCreditoV2().generar(id);
-            JasperViewer.viewReport(jp,false);
+            VisorReportePremiumV2.mostrar(jp,false);
         }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Constancia de cancelación",JOptionPane.ERROR_MESSAGE);}
     }
 
@@ -117,7 +118,7 @@ public class PanelListaPrestamosV2 extends JPanel {
                 try{
                     JasperPrint reporte=get();
                     estado.setText("Comprobante del préstamo N.º "+idPrestamo+" generado correctamente.");
-                    JasperViewer.viewReport(reporte,false);
+                    VisorReportePremiumV2.mostrar(reporte,false);
                 }catch(Exception ex){
                     Throwable causa=ex.getCause()!=null?ex.getCause():ex;
                     estado.setText("Error al generar el comprobante del préstamo N.º "+idPrestamo);

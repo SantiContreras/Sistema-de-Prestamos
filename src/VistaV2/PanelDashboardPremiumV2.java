@@ -17,7 +17,7 @@ import javax.swing.table.*;
  */
 public class PanelDashboardPremiumV2 extends JPanel {
 
-    private static final Color NAVY = new Color(16, 44, 79), BLUE = new Color(22, 126, 229), GREEN = new Color(21, 165, 78), ORANGE = new Color(247, 140, 18), PURPLE = new Color(112, 69, 213), BG = new Color(244, 248, 253), MUTED = new Color(100, 120, 148);
+    private static final Color NAVY = PremiumUIV2.NAVY, BLUE = PremiumUIV2.AZUL, GREEN = PremiumUIV2.VERDE, ORANGE = new Color(247, 140, 18), PURPLE = PremiumUIV2.VIOLETA, BG = PremiumUIV2.FONDO, MUTED = PremiumUIV2.SUAVE;
     private static final Locale AR = new Locale("es", "AR");
     private final JLabel[] metrics = new JLabel[4];
     private final JLabel[] footers = new JLabel[4];
@@ -56,7 +56,8 @@ public class PanelDashboardPremiumV2 extends JPanel {
         cardsResponsive.revalidate(); chartsResponsive.revalidate(); bottomResponsive.revalidate();
     }
 
-    public PanelDashboardPremiumV2() {
+    public PanelDashboardPremiumV2() { this(true); }
+    PanelDashboardPremiumV2(boolean consultarDatos) {
         setLayout(new BorderLayout());
         setBackground(BG);
         JPanel body = new JPanel() {
@@ -91,13 +92,13 @@ public class PanelDashboardPremiumV2 extends JPanel {
         String[] labels = {"CAPITAL PRESTADO", "SALDO PENDIENTE", "COBRADO EN EL PERÍODO", "CUOTAS VENCIDAS"};
         Color[] accent = {BLUE, GREEN, ORANGE, PURPLE};
         Color[] pale = {new Color(226, 240, 255), new Color(226, 248, 236), new Color(255, 241, 225), new Color(241, 233, 255)};
-        String[] symbols = {"▤", "$", "✓", "!"};
+        String[] symbols = {"dinero", "saldo", "cobro", "calendario"};
         for (int i = 0; i < 4; i++) {
             final int k = i;
             JPanel c = rounded(pale[i]);
             c.setLayout(new BorderLayout(8, 4));
             c.setBorder(new EmptyBorder(14, 16, 14, 14));
-            JLabel h = new JLabel(symbols[i] + "   " + labels[i]);
+            JLabel h = new JLabel(labels[i],PremiumUIV2.icono(symbols[i],18,accent[i]),SwingConstants.LEFT);
             h.setForeground(NAVY);
             h.setFont(new Font("SansSerif", Font.BOLD, 12));
             c.add(h, BorderLayout.NORTH);
@@ -171,7 +172,7 @@ public class PanelDashboardPremiumV2 extends JPanel {
             reload();
         });
         refresh.addActionListener(e -> reload());
-        reload();
+        if(consultarDatos) reload();
     }
 
     private JPanel rounded(Color bg) {

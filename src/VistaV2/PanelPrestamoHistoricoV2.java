@@ -17,7 +17,7 @@ import javax.swing.table.*;
 /** Migracion de cartera historica con confirmacion contractual y abonos previos. */
 public final class PanelPrestamoHistoricoV2 extends JPanel {
     private static final DateTimeFormatter F=DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final Color AZUL=new Color(19,62,110), FONDO=new Color(243,247,252), BORDE=new Color(218,228,240);
+    private static final Color AZUL = PremiumUIV2.AZUL, FONDO = PremiumUIV2.FONDO, BORDE = PremiumUIV2.LINEA;
     private final PrestamoConsultaDaoV2 dao=new PrestamoConsultaDaoV2();
     private final JComboBox<Cliente> clientes=new JComboBox<>();
     private final JTextField clienteElegido=new JTextField("Seleccioná un cliente...");
@@ -40,7 +40,8 @@ public final class PanelPrestamoHistoricoV2 extends JPanel {
     private boolean simulada=false,actualizando=false;
     private BigDecimal totalSimulado=BigDecimal.ZERO;
 
-    public PanelPrestamoHistoricoV2(){
+    public PanelPrestamoHistoricoV2() { this(true); }
+    PanelPrestamoHistoricoV2(boolean consultarDatos) {
         setLayout(new BorderLayout(0,3));setBackground(FONDO);setBorder(BorderFactory.createEmptyBorder(2,6,4,6));
         JPanel superior=new JPanel();superior.setOpaque(false);superior.setLayout(new BoxLayout(superior,BoxLayout.Y_AXIS));
         JPanel datos=tarjeta("01   DATOS DEL PRÉSTAMO");
@@ -130,12 +131,12 @@ public final class PanelPrestamoHistoricoV2 extends JPanel {
             public void changedUpdate(DocumentEvent e){SwingUtilities.invokeLater(()->actualizarAviso());}
         });
         planes.addActionListener(e->{invalidar();actualizarAviso();});clientes.addActionListener(e->invalidar());
-        try{for(Cliente c:dao.clientes())clientes.addItem(c);clientes.setSelectedIndex(-1);cargarPlanes();}catch(Exception e){error(e);}
+        if(consultarDatos) try{for(Cliente c:dao.clientes())clientes.addItem(c);clientes.setSelectedIndex(-1);cargarPlanes();}catch(Exception e){error(e);}
     }
     private JPanel tarjeta(String nombre){
         JPanel p=new JPanel(new BorderLayout(5,4));p.setBackground(Color.WHITE);
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDE),BorderFactory.createEmptyBorder(5,8,5,8)));
-        JLabel titulo=new JLabel(nombre);titulo.setForeground(AZUL);titulo.setFont(new Font("SansSerif",Font.BOLD,13));
+        JLabel titulo=new JLabel(nombre.replaceFirst("^\\d+\\s+", ""), PremiumUIV2.icono(TemaPremiumV2.iconoPara(nombre),16,PremiumUIV2.VIOLETA), SwingConstants.LEFT);titulo.setForeground(AZUL);titulo.setFont(new Font("SansSerif",Font.BOLD,13));
         p.add(titulo,BorderLayout.NORTH);return p;
     }
     private void agregarCampo(JPanel panel,int fila,int columna,String titulo,JComponent comp){

@@ -191,7 +191,7 @@ public class DialogHistorialPagosV2 extends JDialog {
                 ocupado=false;
                 actualizarBotones();
                 try {
-                    net.sf.jasperreports.view.JasperViewer.viewReport(get(),false);
+                    VisorReportePremiumV2.mostrar(get(),false);
                     estado.setText("Comprobante del pago N.º "+id+" disponible.");
                 } catch(Exception ex) {mostrarError(ex);estado.setText("No se pudo abrir el comprobante.");}
             }

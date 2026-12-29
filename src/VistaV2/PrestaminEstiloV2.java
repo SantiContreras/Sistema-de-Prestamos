@@ -7,17 +7,15 @@ import javax.swing.table.*;
 
 /** Estilo visual compartido; no realiza operaciones de base de datos. */
 public final class PrestaminEstiloV2 {
-    public static final Color AZUL = new Color(28,88,178);
-    public static final Color OSCURO = new Color(20,57,116);
-    public static final Color FONDO = new Color(243,247,253);
-    public static final Color BORDE = new Color(220,232,246);
-    public static final Color TEXTO = new Color(35,58,90);
-    public static final Color VERDE = new Color(19,139,107);
+    public static final Color AZUL = PremiumUIV2.AZUL;
+    public static final Color OSCURO = PremiumUIV2.NAVY;
+    public static final Color FONDO = PremiumUIV2.FONDO;
+    public static final Color BORDE = PremiumUIV2.LINEA;
+    public static final Color TEXTO = PremiumUIV2.TEXTO;
+    public static final Color VERDE = PremiumUIV2.VERDE;
     private PrestaminEstiloV2() {}
     public static JPanel tarjeta(LayoutManager layout) {
-        JPanel p=new JPanel(layout);p.setBackground(Color.WHITE);
-        p.setBorder(new CompoundBorder(BorderFactory.createLineBorder(BORDE),new EmptyBorder(15,17,15,17)));
-        return p;
+        return PremiumUIV2.tarjeta(layout,PremiumUIV2.BLANCO,true,8,16);
     }
     public static JButton boton(String texto, Color fondo) {
         JButton b=new JButton(texto);b.setFont(new Font("Segoe UI",Font.BOLD,12));

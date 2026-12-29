@@ -18,16 +18,23 @@ public final class ReporteCancelacionCreditoV2 {
     p.setInt(1,id);try(ResultSet r=p.executeQuery()){r.next();fecha=r.getTimestamp(1);}}
    if(fecha==null)throw new SQLException("No hay evento de cierre auditado; conciliar el crédito antes de imprimir");
   }
+  return documento(id,cliente,monto,total,fecha);
+ }
+ static JasperPrint documento(int id,String cliente,BigDecimal monto,BigDecimal total,Timestamp fecha)throws JRException {
   String jrxml="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+
    "<jasperReport xmlns=\"http://jasperreports.sourceforge.net/jasperreports\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd\" name=\"cancelacion\" pageWidth=\"595\" pageHeight=\"842\" columnWidth=\"515\" leftMargin=\"40\" rightMargin=\"40\" topMargin=\"40\" bottomMargin=\"40\">"+
-   "<parameter name=\"texto\" class=\"java.lang.String\"/><detail><band height=\"300\"><textField><reportElement x=\"0\" y=\"20\" width=\"515\" height=\"270\"/><textElement><font size=\"13\"/></textElement><textFieldExpression><![CDATA[$P{texto}]]></textFieldExpression></textField></band></detail></jasperReport>";
-  String txt="PRESTAMIN V2 - CONSTANCIA DE CANCELACIÓN\n\n"+
-   "Crédito N.º "+id+"\nCliente: "+cliente+"\n"+
+   "<parameter name=\"texto\" class=\"java.lang.String\"/><detail><band height=\"340\">"+
+   "<rectangle><reportElement x=\"0\" y=\"0\" width=\"515\" height=\"66\" backcolor=\"#0A1832\" mode=\"Opaque\"/><graphicElement><pen lineWidth=\"0\"/></graphicElement></rectangle>"+
+   "<staticText><reportElement x=\"14\" y=\"8\" width=\"487\" height=\"20\" forecolor=\"#FFFFFF\"/><textElement><font size=\"12\" isBold=\"true\"/></textElement><text><![CDATA[PRESTAMIN V2]]></text></staticText>"+
+   "<staticText><reportElement x=\"14\" y=\"29\" width=\"487\" height=\"30\" forecolor=\"#FFFFFF\"/><textElement><font size=\"19\" isBold=\"true\"/></textElement><text><![CDATA[Constancia de cancelación]]></text></staticText>"+
+   "<rectangle><reportElement x=\"0\" y=\"66\" width=\"515\" height=\"4\" backcolor=\"#502DC2\" mode=\"Opaque\"/><graphicElement><pen lineWidth=\"0\"/></graphicElement></rectangle>"+
+   "<textField isStretchWithOverflow=\"true\"><reportElement x=\"8\" y=\"89\" width=\"499\" height=\"244\" forecolor=\"#0C1A3E\"/><textElement><font size=\"13\"/></textElement><textFieldExpression><![CDATA[$P{texto}]]></textFieldExpression></textField></band></detail></jasperReport>";
+  String txt="Crédito N.º "+id+"\nCliente: "+cliente+"\n"+
    "Capital otorgado: $ "+monto+"\nTotal pactado: $ "+total+"\n"+
    "Fecha de cancelación: "+fecha+"\nSaldo de cuotas: $ 0,00\n"+
    "Estado: FINALIZADO\n\nConstancia emitida desde el registro de cierre auditado.";
   JasperReport j=JasperCompileManager.compileReport(new java.io.ByteArrayInputStream(jrxml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   Map<String,Object> params=new HashMap<>();params.put("texto",txt);
-  return JasperFillManager.fillReport(j,params,new JREmptyDataSource(1));
+  return ReportesPremiumV2.aplicar(JasperFillManager.fillReport(j,params,new JREmptyDataSource(1)));
  }
 }

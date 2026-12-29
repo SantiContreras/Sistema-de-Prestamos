@@ -156,6 +156,12 @@ public final class PremiumUIV2 {
                 case "config":a.drawOval(8,8,8,8);for(int k=0;k<8;k++){double t=k*Math.PI/4;lines(a,12+8*Math.cos(t),12+8*Math.sin(t),12+11*Math.cos(t),12+11*Math.sin(t));}a.drawOval(4,4,16,16);break;
                 case "salir":lines(a,12,3,3,3,3,21,12,21);lines(a,9,12,22,12,17,7);lines(a,22,12,17,17);break;
                 case "campana":{Path2D p=new Path2D.Double();p.moveTo(3,18);p.quadTo(6,15,6,10);p.curveTo(6,1,18,1,18,10);p.quadTo(18,15,21,18);p.closePath();a.draw(p);a.drawArc(9,18,6,5,180,180);break;}
+                case "imprimir": box(a,5,2,14,6);box(a,2,8,20,10);box(a,6,14,12,8);lines(a,17,11,19,11);break;
+                case "exportar": box(a,4,2,16,20);lines(a,12,5,12,16,8,12);lines(a,12,16,16,12);break;
+                case "editar": lines(a,4,15,15,4,20,9,9,20,3,21,4,15);lines(a,13,6,18,11);break;
+                case "telefono": lines(a,5,3,9,3,11,8,8,11,13,16,16,13,21,15,21,19,18,22,11,19,5,13,2,6,5,3);break;
+                case "correo": box(a,2,5,20,14);lines(a,2,6,12,13,22,6);break;
+                case "candado": box(a,4,10,16,12);a.drawArc(7,2,10,14,0,180);lines(a,12,15,12,18);break;
                 case "minimizar":lines(a,5,12,19,12);break;
                 case "maximizar":box(a,5,5,14,14);break;
                 case "restaurar":box(a,4,8,12,12);lines(a,8,4,20,4,20,16);break;

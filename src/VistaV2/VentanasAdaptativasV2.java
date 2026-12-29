@@ -7,6 +7,7 @@ import javax.swing.*;
 public final class VentanasAdaptativasV2 {
     private VentanasAdaptativasV2() {}
     public static void ajustar(Window ventana, Component referencia, int ancho, int alto) {
+        if(ventana instanceof JDialog d){ d.setIconImage(PremiumUIV2.imagenMarca(48)); TemaPremiumV2.aplicar(d.getContentPane()); }
         GraphicsConfiguration gc = referencia == null ? null : referencia.getGraphicsConfiguration();
         if (gc == null) gc = GraphicsEnvironment.getLocalGraphicsEnvironment()
                 .getDefaultScreenDevice().getDefaultConfiguration();

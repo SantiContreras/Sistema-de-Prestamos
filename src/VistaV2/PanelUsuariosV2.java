@@ -13,9 +13,9 @@ import javax.swing.table.*;
 
 /** Panel de usuarios Prestamin V2. No modifica la lógica de autenticación. */
 public final class PanelUsuariosV2 extends JPanel {
-    private static final Color NAVY=new Color(18,45,78), BLUE=new Color(29,89,175),
-        BG=new Color(242,246,252), WHITE=Color.WHITE, MUTED=new Color(104,124,149),
-        GREEN=new Color(19,143,96), LINE=new Color(220,230,241), RED=new Color(185,54,66);
+    private static final Color NAVY = PremiumUIV2.NAVY, BLUE = PremiumUIV2.AZUL,
+        BG = PremiumUIV2.FONDO, WHITE=Color.WHITE, MUTED = PremiumUIV2.SUAVE,
+        GREEN = PremiumUIV2.VERDE, LINE = PremiumUIV2.LINEA, RED=new Color(185,54,66);
     private final DefaultTableModel modelo=new DefaultTableModel(new String[]{"ID","USUARIO","NOMBRE","APELLIDO","ROL","AVATAR","ESTADO","ÚLTIMO ACCESO"},0){
         @Override public boolean isCellEditable(int r,int c){return false;}
     };
@@ -24,13 +24,14 @@ public final class PanelUsuariosV2 extends JPanel {
     private final JLabel contador=new JLabel("0 usuarios");
     private TableRowSorter<DefaultTableModel> sorter;
 
-    public PanelUsuariosV2(){
-        setLayout(new BorderLayout(0,18));setBackground(BG);setBorder(new EmptyBorder(22,24,22,24));
+    public PanelUsuariosV2() { this(true); }
+    PanelUsuariosV2(boolean consultarDatos) {
+        setLayout(new BorderLayout(0,18));setBackground(BG);setBorder(new EmptyBorder(5,12,8,12));
         JPanel top=new JPanel(new BorderLayout(16,12));top.setOpaque(false);
         JPanel titulos=new JPanel(new GridLayout(2,1,0,3));titulos.setOpaque(false);
         JLabel titulo=new JLabel("Administración de usuarios");titulo.setFont(font(23,Font.BOLD));titulo.setForeground(NAVY);
         JLabel subtitulo=new JLabel("Gestioná los accesos y permisos de Prestamin V2");subtitulo.setFont(font(12,Font.PLAIN));subtitulo.setForeground(MUTED);
-        titulos.add(titulo);titulos.add(subtitulo);top.add(titulos,BorderLayout.WEST);
+        titulos.add(titulo);titulos.add(subtitulo);
         JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,9,0));actions.setOpaque(false);
         RoundButton actualizar=new RoundButton("⟳  Actualizar",BLUE);
         RoundButton nuevo=new RoundButton("＋  Crear usuario",GREEN);
@@ -85,7 +86,7 @@ public final class PanelUsuariosV2 extends JPanel {
         card.add(scroll,BorderLayout.CENTER);
         contador.setForeground(MUTED);contador.setFont(font(12,Font.PLAIN));card.add(contador,BorderLayout.SOUTH);
         add(card,BorderLayout.CENTER);
-        nuevo.addActionListener(e->crear());actualizar.addActionListener(e->cargar());cargar();
+        nuevo.addActionListener(e->crear());actualizar.addActionListener(e->cargar());if(consultarDatos)cargar();
     }
     private static Font font(int size,int style){return new Font("SansSerif",style,size);}
     private void filtrar(){String q=buscar.getText().trim();sorter.setRowFilter(q.isEmpty()?null:RowFilter.regexFilter("(?i)"+java.util.regex.Pattern.quote(q)));actualizarContador();}

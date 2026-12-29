@@ -33,23 +33,17 @@ public class PanelEstadoCuentaV2 extends JPanel {
     // COLORES DEL SISTEMA
     // =====================================================
 
-    private static final Color AZUL =
-            new Color(18, 62, 112);
+    private static final Color AZUL = PremiumUIV2.AZUL;
 
-    private static final Color AZUL_HOVER =
-            new Color(31, 88, 150);
+    private static final Color AZUL_HOVER = PremiumUIV2.VIOLETA;
 
-    private static final Color FONDO =
-            new Color(245, 247, 251);
+    private static final Color FONDO = PremiumUIV2.FONDO;
 
-    private static final Color TEXTO =
-            new Color(35, 47, 62);
+    private static final Color TEXTO = PremiumUIV2.TEXTO;
 
-    private static final Color GRIS =
-            new Color(108, 119, 133);
+    private static final Color GRIS = PremiumUIV2.SUAVE;
 
-    private static final Color VERDE =
-            new Color(20, 125, 82);
+    private static final Color VERDE = PremiumUIV2.VERDE;
 
     private static final Color ROJO =
             new Color(185, 53, 65);
@@ -1097,7 +1091,7 @@ public class PanelEstadoCuentaV2 extends JPanel {
 
                     JasperPrint impresion = get();
 
-                    JasperViewer.viewReport(
+                    VisorReportePremiumV2.mostrar(
                             impresion, false);
 
                 } catch (Exception ex) {

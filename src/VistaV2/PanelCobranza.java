@@ -33,13 +33,13 @@ import javax.swing.table.JTableHeader;
 
 public class PanelCobranza extends JPanel {
 
-    private static final Color AZUL = new Color(18, 62, 112);
-    private static final Color AZUL_HOVER = new Color(30, 85, 145);
-    private static final Color FONDO = new Color(245, 247, 251);
-    private static final Color VERDE = new Color(20, 125, 82);
+    private static final Color AZUL = PremiumUIV2.AZUL;
+    private static final Color AZUL_HOVER = PremiumUIV2.VIOLETA;
+    private static final Color FONDO = PremiumUIV2.FONDO;
+    private static final Color VERDE = PremiumUIV2.VERDE;
     private static final Color ROJO = new Color(185, 53, 65);
     private static final Color NARANJA = new Color(180, 110, 25);
-    private static final Color GRIS = new Color(85, 100, 120);
+    private static final Color GRIS = PremiumUIV2.SUAVE;
 
     private final NumberFormat moneda =
             NumberFormat.getCurrencyInstance(
@@ -112,7 +112,7 @@ public class PanelCobranza extends JPanel {
         textos.add(titulo);
         textos.add(subtitulo);
 
-        superior.add(textos, BorderLayout.NORTH);
+        
 
         JPanel buscador = new JPanel(
                 new FlowLayout(FlowLayout.LEFT, 10, 0));
@@ -800,7 +800,7 @@ public class PanelCobranza extends JPanel {
 
                     if(new ServicioV2.CierreCreditoServiceV2().pagoFinalizoPrestamo(idPago)){
                         int opcion=JOptionPane.showConfirmDialog(PanelCobranza.this,"¡CRÉDITO FINALIZADO!\nEl cliente terminó de pagar todas las cuotas.\n¿Imprimir constancia de cancelación?","Préstamo cancelado",JOptionPane.YES_NO_OPTION,JOptionPane.INFORMATION_MESSAGE);
-                        if(opcion==JOptionPane.YES_OPTION){try{int id=new ServicioV2.CierreCreditoServiceV2().prestamoDePago(idPago);net.sf.jasperreports.view.JasperViewer.viewReport(new ServicioV2.ReporteCancelacionCreditoV2().generar(id),false);}catch(Exception ex){JOptionPane.showMessageDialog(PanelCobranza.this,ex.getMessage(),"Impresión",JOptionPane.WARNING_MESSAGE);}}
+                        if(opcion==JOptionPane.YES_OPTION){try{int id=new ServicioV2.CierreCreditoServiceV2().prestamoDePago(idPago);VisorReportePremiumV2.mostrar(new ServicioV2.ReporteCancelacionCreditoV2().generar(id),false);}catch(Exception ex){JOptionPane.showMessageDialog(PanelCobranza.this,ex.getMessage(),"Impresión",JOptionPane.WARNING_MESSAGE);}}
                     }
                     txtImporte.setText("");
                     consultar();

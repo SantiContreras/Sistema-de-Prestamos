@@ -14,12 +14,12 @@ import javax.swing.table.*;
 
 /** Prestamin: panel financiero modernizado, compatible con MariaDB 10.6. */
 public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
-    private static final Color AZUL = new Color(24, 86, 177);
-    private static final Color AZUL_OSCURO = new Color(20, 58, 119);
-    private static final Color FONDO = new Color(243, 247, 253);
-    private static final Color TEXTO = new Color(36, 57, 85);
-    private static final Color SUAVE = new Color(103, 121, 147);
-    private static final Color BORDE = new Color(222, 232, 246);
+    private static final Color AZUL = PremiumUIV2.AZUL;
+    private static final Color AZUL_OSCURO = PremiumUIV2.NAVY;
+    private static final Color FONDO = PremiumUIV2.FONDO;
+    private static final Color TEXTO = PremiumUIV2.TEXTO;
+    private static final Color SUAVE = PremiumUIV2.SUAVE;
+    private static final Color BORDE = PremiumUIV2.LINEA;
     private final DefaultTableModel modelo = new DefaultTableModel(
         new Object[]{"ID", "Plan", "Tipo", "Estado", "Versión", "Tasa %", "Período", "Método", "Frecuencia", "Cuotas", "Desde", "Mora", "Diaria %", "Gracia", "Tope %"}, 0) {
         @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -42,7 +42,8 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
     private final JLabel contador = new JLabel("0 planes registrados");
     private final JLabel seleccion = new JLabel("Ningún plan seleccionado");
 
-    public PanelConfiguracionFinancieraV2() {
+    public PanelConfiguracionFinancieraV2() { this(true); }
+    PanelConfiguracionFinancieraV2(boolean consultarDatos) {
         super("Configuración financiera | Prestamin", true, true, true, true);
         setSize(1260, 770);
         setMinimumSize(new Dimension(0, 0));
@@ -54,7 +55,7 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
 
         add(contenido(), BorderLayout.CENTER);
         add(pie(), BorderLayout.SOUTH);
-        cargarPlanes();
+        if(consultarDatos) cargarPlanes();
     }
 
     private JPanel encabezado() {
@@ -185,11 +186,11 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
         tablaCard.setMinimumSize(new Dimension(0,100));
         JSplitPane division = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tablaCard, formScroll);
         division.setBorder(null);
-        division.setResizeWeight(0.55);
+        division.setResizeWeight(0.36);
         division.setContinuousLayout(true);
         division.setOneTouchExpandable(true);
         principal.add(division, BorderLayout.CENTER);
-        SwingUtilities.invokeLater(() -> division.setDividerLocation(0.48));
+        SwingUtilities.invokeLater(() -> division.setDividerLocation(division.getHeight()<650?0.34:0.45));
         return principal;
     }
 
@@ -293,6 +294,8 @@ public class PanelConfiguracionFinancieraV2 extends JInternalFrame {
             }
         });
         cb.setBorder(new LineBorder(BORDE, 1, true));
+        cb.setToolTipText(java.util.Objects.toString(cb.getSelectedItem(), ""));
+        cb.addActionListener(e->cb.setToolTipText(java.util.Objects.toString(cb.getSelectedItem(), "")));
     }
     private void configurarSpinner(JSpinner s) {
         s.setFont(new Font("Segoe UI", Font.PLAIN, 13));

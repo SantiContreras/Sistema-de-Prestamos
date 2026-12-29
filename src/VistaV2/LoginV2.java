@@ -191,6 +191,6 @@ public final class LoginV2 extends JFrame {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new LoginV2().setVisible(true));
+        SwingUtilities.invokeLater(() -> { TemaPremiumV2.instalar(); new LoginV2().setVisible(true); });
     }
 }

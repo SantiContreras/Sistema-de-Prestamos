@@ -48,10 +48,10 @@ import java.util.Set;
  */
 public class PanelTicketsV2 extends JPanel {
 
-    private static final Color AZUL = new Color(18, 62, 112);
-    private static final Color FONDO = new Color(245, 247, 251);
-    private static final Color VERDE = new Color(22, 128, 88);
-    private static final Color GRIS = new Color(94, 107, 124);
+    private static final Color AZUL = PremiumUIV2.AZUL;
+    private static final Color FONDO = PremiumUIV2.FONDO;
+    private static final Color VERDE = PremiumUIV2.VERDE;
+    private static final Color GRIS = PremiumUIV2.SUAVE;
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(new Locale("es", "AR"));
 
@@ -90,7 +90,8 @@ public class PanelTicketsV2 extends JPanel {
     private final JButton btnHistorialUnificado = boton("Historial y reimpresión", new Color(76, 99, 127));
     private final JButton btnAccionVencidas = boton("Imprimir vencidas seleccionadas", AZUL);
 
-    public PanelTicketsV2() {
+    public PanelTicketsV2() { this(true); }
+    PanelTicketsV2(boolean consultarDatos) {
         setLayout(new BorderLayout(0, 5));
         setBackground(FONDO);
         setBorder(new EmptyBorder(2, 7, 5, 7));
@@ -207,7 +208,7 @@ public class PanelTicketsV2 extends JPanel {
 
 
         DisenoAdaptativoV2.contenidoDesplazable(this, 580);
-        SwingUtilities.invokeLater(this::consultar);
+        if(consultarDatos) SwingUtilities.invokeLater(this::consultar);
     }
 
     private static JButton boton(String texto, Color color) {
@@ -613,7 +614,7 @@ public class PanelTicketsV2 extends JPanel {
                     lblEstado.setText("Semana preparada: " + faltantes.size()
                             + " nuevos, " + existentes + " existentes. Vista previa abierta.");
                     // La impresión física se confirma desde JasperViewer.
-                    JasperViewer.viewReport(documento, false);
+                    VisorReportePremiumV2.mostrar(documento, false);
                     consultar();
                 } catch (Exception ex) {
                     lblEstado.setText("No se pudo completar la operación: " + mensaje(ex));
@@ -665,7 +666,7 @@ public class PanelTicketsV2 extends JPanel {
                 try {
                     JasperPrint jp = get();
                     lblEstado.setText("Vista previa de " + ids.size() + " tickets preparada.");
-                    JasperViewer.viewReport(jp, false);
+                    VisorReportePremiumV2.mostrar(jp, false);
                     consultar();
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(PanelTicketsV2.this,
@@ -726,7 +727,7 @@ public class PanelTicketsV2 extends JPanel {
             String nombre = JOptionPane.showInputDialog(this, "Nombre comercial de la financiera:", "Prestamin");
             if (nombre == null || nombre.isBlank()) continue;
             try {
-                JasperViewer.viewReport(reporteService.prepararTicket(idCuota, nombre.trim()), false);
+                VisorReportePremiumV2.mostrar(reporteService.prepararTicket(idCuota, nombre.trim()), false);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, mensaje(ex), "Error al reimprimir", JOptionPane.ERROR_MESSAGE);
             }
@@ -760,7 +761,7 @@ public class PanelTicketsV2 extends JPanel {
                 try {
                     JasperPrint documento = get();
                     lblEstado.setText("Vista previa preparada. Podés imprimir desde JasperViewer.");
-                    JasperViewer.viewReport(documento, false);
+                    VisorReportePremiumV2.mostrar(documento, false);
                 } catch (Exception ex) {
                     lblEstado.setText("Error al preparar tickets: " + mensaje(ex));
                     JOptionPane.showMessageDialog(PanelTicketsV2.this,
@@ -907,7 +908,7 @@ public class PanelTicketsV2 extends JPanel {
             @Override protected void done() {
                 setOcupado(false);
                 try {
-                    JasperViewer.viewReport(get(), false);
+                    VisorReportePremiumV2.mostrar(get(), false);
                     lblEstado.setText("Vista previa de vencidas preparada. No se registraron cobros.");
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(PanelTicketsV2.this, mensaje(ex),
@@ -955,7 +956,7 @@ public class PanelTicketsV2 extends JPanel {
             @Override protected void done() {
                 setOcupado(false);
                 try {
-                    JasperViewer.viewReport(get(), false);
+                    VisorReportePremiumV2.mostrar(get(), false);
                     lblEstado.setText("Vista previa individual preparada (no registra impresión física).");
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(PanelTicketsV2.this, mensaje(ex),

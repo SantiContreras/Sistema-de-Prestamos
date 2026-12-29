@@ -18,8 +18,8 @@ import javax.swing.table.*;
 
 /** UI moderna para cobradores y entrega/rendición de tickets. */
 public final class PanelCobradoresV2 extends JPanel {
-    private static final Color NAVY=new Color(18,47,79), BLUE=new Color(38,91,145), GREEN=new Color(18,135,104),
-            BG=new Color(244,247,251), MUTED=new Color(91,112,138), LINE=new Color(219,229,239), RED=new Color(179,58,62);
+    private static final Color NAVY = PremiumUIV2.NAVY, BLUE = PremiumUIV2.AZUL, GREEN = PremiumUIV2.VERDE,
+            BG = PremiumUIV2.FONDO, MUTED = PremiumUIV2.SUAVE, LINE = PremiumUIV2.LINEA, RED=new Color(179,58,62);
     private final CobradorDaoV2 dao=new CobradorDaoV2();
     private final CobradorTicketsServiceV2 tickets=new CobradorTicketsServiceV2();
     private final ConciliacionCobradorServiceV2 conciliacion=new ConciliacionCobradorServiceV2();
@@ -30,14 +30,15 @@ public final class PanelCobradoresV2 extends JPanel {
     private final JLabel registrados=new JLabel("0"),activos=new JLabel("0"),entregados=new JLabel("—"),pendientes=new JLabel("—");
     private List<CobradorDaoV2.Cobrador> filas=new ArrayList<>();
 
-    public PanelCobradoresV2(){
+    public PanelCobradoresV2() { this(true); }
+    PanelCobradoresV2(boolean consultarDatos) {
         setLayout(new BorderLayout(0,16));setBackground(BG);setBorder(new EmptyBorder(20,22,20,22));
         JPanel header=new JPanel(new BorderLayout(0,16));header.setOpaque(false);
         JPanel heading=new JPanel(new BorderLayout());heading.setOpaque(false);
         JPanel texts=new JPanel(new GridLayout(2,1,0,3));texts.setOpaque(false);
         texts.add(label("COBRADORES  |  Gestión de recorridos",24,NAVY,true));
         texts.add(label("Entrega de tickets · Recepción de dinero · Historial de rendiciones",13,MUTED,false));
-        heading.add(texts,BorderLayout.CENTER);
+        
         JButton nuevo=boton("+ Nuevo cobrador",GREEN);nuevo.addActionListener(e->editar(null));heading.add(nuevo,BorderLayout.EAST);
         header.add(heading,BorderLayout.NORTH);
         JPanel cards=new JPanel(new GridLayout(1,4,12,0));cards.setOpaque(false);
@@ -121,8 +122,8 @@ public final class PanelCobradoresV2 extends JPanel {
                 workspace.revalidate(); workspace.repaint();
             }
         });
-        DisenoAdaptativoV2.contenidoDesplazable(this, 850);
-        cargar();
+        DisenoAdaptativoV2.contenidoDesplazable(this, 560);
+        if(consultarDatos) cargar();
     }
     private static JButton paso(String numero,String titulo,String detalle,Color color){
         JButton b=boton("<html><div style='text-align:left'><b>"+numero+". " + titulo +
@@ -141,7 +142,7 @@ public final class PanelCobradoresV2 extends JPanel {
     private CobradorDaoV2.Cobrador seleccion(){int r=tabla.getSelectedRow();if(r<0){aviso("Seleccioná primero un cobrador de la tabla.");return null;}return filas.get(tabla.convertRowIndexToModel(r));}
     private void aviso(String m){JOptionPane.showMessageDialog(this,m,"Prestamin",JOptionPane.INFORMATION_MESSAGE);}
     private void error(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Prestamin · Error",JOptionPane.ERROR_MESSAGE);}
-    private static JDialog dialogo(Component parent,String title,JPanel content,int width,int height){Window w=SwingUtilities.getWindowAncestor(parent);JDialog d=new JDialog(w,title,Dialog.ModalityType.APPLICATION_MODAL);d.setContentPane(content);d.setSize(width,height);d.setLocationRelativeTo(parent);return d;}
+    private static JDialog dialogo(Component parent,String title,JPanel content,int width,int height){Window w=SwingUtilities.getWindowAncestor(parent);JDialog d=new JDialog(w,title,Dialog.ModalityType.APPLICATION_MODAL);d.setContentPane(content);VentanasAdaptativasV2.ajustar(d,parent,width,height);return d;}
     private void editar(CobradorDaoV2.Cobrador x){
         JTextField[] f={new JTextField(x==null?"":x.nombre),new JTextField(x==null?"":x.apellido),new JTextField(x==null?"":x.dni),new JTextField(x==null?"":x.telefono),new JTextField(x==null?"":x.zona)};
         String[] names={"Nombre","Apellido","DNI","Teléfono","Zona de cobranza"};

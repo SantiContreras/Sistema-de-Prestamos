@@ -401,7 +401,7 @@ public class DialogDetalleCuotaV2 extends JDialog {
                             "Comprobante de cobro - Prestamin V2",
                             ModalityType.DOCUMENT_MODAL);
                     visor.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-                    visor.setContentPane(new net.sf.jasperreports.view.JRViewer(reporte));
+                    visor.setContentPane(VisorReportePremiumV2.contenido(reporte));
                     VentanasAdaptativasV2.ajustar(visor, DialogDetalleCuotaV2.this, 1000, 760);
                     visor.setVisible(true);
                 }

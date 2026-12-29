@@ -24,7 +24,7 @@ import org.apache.poi.ss.usermodel.FillPatternType;
  */
 public class PanelGananciasV2 extends JPanel {
 
-    private static final Color NAVY = new Color(17, 48, 84), BLUE = new Color(35, 92, 154), GREEN = new Color(16, 139, 98), RED = new Color(191, 64, 72), BG = new Color(243, 247, 252);
+    private static final Color NAVY = PremiumUIV2.NAVY, BLUE = PremiumUIV2.AZUL, GREEN = PremiumUIV2.VERDE, RED = new Color(191, 64, 72), BG = PremiumUIV2.FONDO;
     private final JTextField desde = new JTextField(), hasta = new JTextField(), buscar = new JTextField();
     private final JComboBox<String> tipo = new JComboBox<>(new String[]{"TODOS", "NORMAL", "DIFERENCIADO"});
     private final JComboBox<String> estado = new JComboBox<>(new String[]{"TODOS", "VIGENTE", "FINALIZADO", "CANCELADO", "ATRASADO", "AL DIA"});
@@ -68,7 +68,8 @@ public class PanelGananciasV2 extends JPanel {
         return cobrado.multiply(interes).divide(total, 2, RoundingMode.HALF_UP);
     }
 
-    public PanelGananciasV2() {
+    public PanelGananciasV2() { this(true); }
+    PanelGananciasV2(boolean consultarDatos) {
         super(new BorderLayout(0, 5));
         setBackground(BG);
         setBorder(new EmptyBorder(2, 7, 5, 7));
@@ -181,7 +182,7 @@ public class PanelGananciasV2 extends JPanel {
         buscar.addActionListener(e -> cargar());
         DisenoAdaptativoV2.columnas(cards, 850, 4, 2, 4, 5);
         DisenoAdaptativoV2.contenidoDesplazable(this, 550);
-        cargar();
+        if(consultarDatos) cargar();
     }
 
     private static JButton button(String t, Color c) {
@@ -407,14 +408,14 @@ private void cargarPuntualidad() {
 
     private void prepararPaleta(HSSFWorkbook wb) {
         HSSFPalette pal = wb.getCustomPalette();
-        pal.setColorAtIndex(XL_NAVY, (byte) 19, (byte) 49, (byte) 82);
-        pal.setColorAtIndex(XL_BLUE, (byte) 45, (byte) 100, (byte) 155);
-        pal.setColorAtIndex(XL_PALE, (byte) 239, (byte) 245, (byte) 251);
+        pal.setColorAtIndex(XL_NAVY, (byte) 10, (byte) 24, (byte) 50);
+        pal.setColorAtIndex(XL_BLUE, (byte) 80, (byte) 45, (byte) 194);
+        pal.setColorAtIndex(XL_PALE, (byte) 239, (byte) 241, (byte) 251);
         pal.setColorAtIndex(XL_WHITE, (byte) 255, (byte) 255, (byte) 255);
         pal.setColorAtIndex(XL_GREEN, (byte) 35, (byte) 125, (byte) 93);
         pal.setColorAtIndex(XL_RED, (byte) 176, (byte) 65, (byte) 73);
         pal.setColorAtIndex(XL_AMBER, (byte) 174, (byte) 115, (byte) 37);
-        pal.setColorAtIndex(XL_GRAY, (byte) 215, (byte) 225, (byte) 237);
+        pal.setColorAtIndex(XL_GRAY, (byte) 207, (byte) 214, (byte) 235);
     }
 
     private HSSFCellStyle xlStyle(HSSFWorkbook wb, short bg, short fg,

@@ -88,7 +88,7 @@ public final class DisenoAdaptativoV2 {
 
             @Override
             public void componentResized(ComponentEvent e) {
-                boolean nuevo = contenedor.getWidth() < limite;
+                boolean nuevo = contenedor.getWidth() < Math.max(limite, filtros.getPreferredSize().width + botones.getPreferredSize().width + 16);
                 if (inicializado && nuevo == apilado) {
                     return;
                 }
@@ -96,9 +96,9 @@ public final class DisenoAdaptativoV2 {
                 apilado = nuevo;
                 contenedor.removeAll();
                 if (nuevo) {
-                    contenedor.setLayout(new GridLayout(2, 1, 0, 4));
-                    contenedor.add(filtros);
-                    contenedor.add(botones);
+                    contenedor.setLayout(new BorderLayout(0, 4));
+                    contenedor.add(filtros, BorderLayout.NORTH);
+                    contenedor.add(botones, BorderLayout.CENTER);
                     ((FlowLayout) botones.getLayout()).setAlignment(FlowLayout.LEFT);
                 } else {
                     contenedor.setLayout(new BorderLayout(12, 0));

@@ -714,7 +714,7 @@ public class PanelNuevoPrestamoV2 extends JPanel {
                 setCursor(Cursor.getDefaultCursor());
                 try {
                     JasperPrint impresion = get();
-                    JasperViewer.viewReport(impresion, false);
+                    VisorReportePremiumV2.mostrar(impresion, false);
                 } catch (Exception ex) {
                     Throwable causa = ex.getCause() != null ? ex.getCause() : ex;
                     JOptionPane.showMessageDialog(PanelNuevoPrestamoV2.this,

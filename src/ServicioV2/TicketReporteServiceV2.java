@@ -111,7 +111,7 @@ public class TicketReporteServiceV2 {
             Map<String, Object> parametros = new HashMap<>();
             parametros.put("NOMBRE_FINANCIERA", nombreFinanciera.trim());
             parametros.put("PERIODO", "VENCIDAS SELECCIONADAS");
-            return JasperFillManager.fillReport(reporte, parametros, new JRMapCollectionDataSource(filas));
+            return ReportesPremiumV2.aplicar(JasperFillManager.fillReport(reporte, parametros, new JRMapCollectionDataSource(filas)));
         } catch (java.io.IOException ex) {
             throw new JRException("Error al cerrar plantilla Jasper", ex);
         }
@@ -197,8 +197,8 @@ public class TicketReporteServiceV2 {
                             ? "FINANCIERA" : nombreFinanciera.trim());
             parametros.put("PERIODO", desde == null ? "TICKET INDIVIDUAL"
                     : desde.format(FECHA) + " - " + hasta.format(FECHA));
-            return JasperFillManager.fillReport(reporte, parametros,
-                    new JRMapCollectionDataSource(filas));
+            return ReportesPremiumV2.aplicar(JasperFillManager.fillReport(reporte, parametros,
+                    new JRMapCollectionDataSource(filas)));
         } catch (java.io.IOException ex) {
             throw new JRException("Error al cerrar la plantilla Jasper", ex);
         }
@@ -207,7 +207,7 @@ public class TicketReporteServiceV2 {
     public void mostrarVistaPreviaSemana(LocalDate fecha, String financiera)
             throws SQLException, JRException {
         JasperPrint documento = prepararSemana(fecha, financiera);
-        JasperViewer.viewReport(documento, false);
+        VistaV2.VisorReportePremiumV2.mostrar(documento, false);
     }
 
     private static String limpio(String valor) {

@@ -298,7 +298,7 @@ public class PrincipalV2 extends JFrame {
         content.removeAll();
         if(!(panel instanceof PanelNuevoPrestamoV2)) content.add(encabezadoContenido(), BorderLayout.NORTH);
         // Aplicar el mismo estilo de barras a los JScrollPane de cada módulo.
-        if(!(panel instanceof PanelNuevoPrestamoV2)) EstiloResponsivoV2.aplicarScrolls(panel);
+        if(!(panel instanceof PanelNuevoPrestamoV2)) { EstiloResponsivoV2.aplicarScrolls(panel); TemaPremiumV2.aplicar(panel); }
         content.add(panel, BorderLayout.CENTER);
         content.revalidate();
         content.repaint();
@@ -356,16 +356,7 @@ public class PrincipalV2 extends JFrame {
     }
 
     private JPanel encabezadoContenido() {
-        JPanel p = new JPanel(new GridLayout(2, 1, 0, 3));
-        p.setBackground(BG);
-        p.setBorder(new EmptyBorder(17, 20, 13, 20));
-        heading.setForeground(TEXT);
-        heading.setFont(new Font("SansSerif", Font.BOLD, 22));
-        subheading.setForeground(new Color(105, 124, 146));
-        subheading.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        p.add(heading);
-        p.add(subheading);
-        return p;
+        return TemaPremiumV2.encabezado(heading.getText(), subheading.getText());
     }
 
     private void pendiente(String titulo, String mensaje) {
@@ -547,6 +538,6 @@ public class PrincipalV2 extends JFrame {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new LoginV2().setVisible(true));
+        SwingUtilities.invokeLater(() -> { TemaPremiumV2.instalar(); new LoginV2().setVisible(true); });
     }
 }

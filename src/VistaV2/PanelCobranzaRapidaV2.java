@@ -31,12 +31,12 @@ import javax.swing.table.*;
 
 public class PanelCobranzaRapidaV2 extends JPanel {
 
-    private static final Color AZUL = new Color(18, 62, 112);
-    private static final Color FONDO = new Color(245, 247, 251);
-    private static final Color VERDE = new Color(20, 125, 82);
+    private static final Color AZUL = PremiumUIV2.AZUL;
+    private static final Color FONDO = PremiumUIV2.FONDO;
+    private static final Color VERDE = PremiumUIV2.VERDE;
     private static final Color ROJO = new Color(185, 53, 65);
     private static final Color NARANJA = new Color(173, 109, 26);
-    private static final Color GRIS = new Color(85, 100, 120);
+    private static final Color GRIS = PremiumUIV2.SUAVE;
 
     private final NumberFormat moneda =
             NumberFormat.getCurrencyInstance(
@@ -93,10 +93,11 @@ public class PanelCobranzaRapidaV2 extends JPanel {
     private int cuotaPendiente = -1;
     private BigDecimal importePendiente;
 
-    public PanelCobranzaRapidaV2() {
+    public PanelCobranzaRapidaV2() { this(true); }
+    PanelCobranzaRapidaV2(boolean consultarDatos) {
         construirInterfaz();
-        DisenoAdaptativoV2.contenidoDesplazable(this, 720);
-        recuperarOperacionesAlInicio();
+        DisenoAdaptativoV2.contenidoDesplazable(this, 490);
+        if(consultarDatos) recuperarOperacionesAlInicio();
     }
 
     // Consulta persistente: al abrir el panel, bloquear cobros hasta
@@ -168,7 +169,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         JPanel acciones = new JPanel(new BorderLayout(10, 0));
         acciones.setOpaque(false);
         JLabel titulo = etiqueta("Cobranza rápida", 17, AZUL, true);
-        acciones.add(titulo, BorderLayout.WEST);
+        
         JPanel herramientas = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         herramientas.setOpaque(false);
         cmbEstado = new JComboBox<>(new String[]{"TODAS", "PENDIENTE", "VENCIDA", "PARCIAL", "MORA PENDIENTE", "PAGADA"});
@@ -185,7 +186,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         btnVerificar.setToolTipText("Resolver cobros de resultado incierto");
         btnVerificar.addActionListener(e -> verificarCobroPendiente());
         herramientas.add(btnVerificar);
-        acciones.add(herramientas, BorderLayout.EAST);
+        acciones.add(herramientas, BorderLayout.CENTER);
         superior.add(acciones, BorderLayout.NORTH);
 
         cmbCliente = new JComboBox<>();
@@ -209,7 +210,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         info.setOpaque(false);
         info.add(lblClienteSeleccionado);
         info.add(lblResumenCliente);
-        info.setPreferredSize(new Dimension(265, 46));
+        info.setPreferredSize(new Dimension(350, 46));
         cliente.add(info, BorderLayout.WEST);
         panelTarjetasPrestamo = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         panelTarjetasPrestamo.setOpaque(false);
@@ -244,9 +245,9 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         tabla.setFillsViewportHeight(true);
         tabla.removeColumn(tabla.getColumnModel().getColumn(0));
         // Los datos de cliente, DNI y préstamo están arriba; no repetirlos en cada fila.
-        tabla.removeColumn(tabla.getColumnModel().getColumn(1));
-        tabla.removeColumn(tabla.getColumnModel().getColumn(1));
-        tabla.removeColumn(tabla.getColumnModel().getColumn(1));
+        tabla.removeColumn(tabla.getColumnModel().getColumn(0));
+        tabla.removeColumn(tabla.getColumnModel().getColumn(0));
+        tabla.removeColumn(tabla.getColumnModel().getColumn(0));
         sorter = new TableRowSorter<>(modelo);
         tabla.setRowSorter(sorter);
         sorter.setComparator(5, (a, b) -> {
@@ -285,7 +286,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         scroll.getVerticalScrollBar().setUnitIncrement(18);
         // Tabla deliberadamente compacta: deja el formulario de pago a la vista.
         // La altura se ajusta al tamaño real de la ventana, sin ocupar todo el centro.
-        scroll.setPreferredSize(new Dimension(0, 245));
+        scroll.setPreferredSize(new Dimension(0, 180));
 
         // Cobro fijo abajo: siempre visible incluso en notebooks de poca altura.
         JPanel inferior = new JPanel(new BorderLayout(0, 4));
@@ -295,16 +296,16 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                 new EmptyBorder(7, 10, 6, 10)));
         lblSeleccion = etiqueta("Seleccioná una cuota para cobrar", 13, AZUL, true);
         inferior.add(lblSeleccion, BorderLayout.NORTH);
-        JPanel cobro = new JPanel(new GridLayout(1, 2, 16, 0));
+        JPanel cobro = new JPanel(new GridLayout(1, 2, 10, 0));
         cobro.setOpaque(false);
-        JPanel resumen = new JPanel(new GridLayout(1, 3, 8, 0));
+        JPanel resumen = new JPanel(new GridLayout(1, 3, 5, 0));
         resumen.setOpaque(false);
         lblSaldoCuota = etiqueta("—", 16, AZUL, true);
         lblMora = etiqueta("No incluida", 14, NARANJA, true);
         lblTotalCobrar = etiqueta("—", 16, AZUL, true);
         resumen.add(bloqueImporte("Saldo de la cuota", lblSaldoCuota));
         resumen.add(bloqueImporte("Mora", lblMora));
-        resumen.add(bloqueImporte("Total exigible (cuota + mora)", lblTotalCobrar));
+        resumen.add(bloqueImporte("Total cuota + mora", lblTotalCobrar));
         cobro.add(resumen);
         JPanel entrada = new JPanel(new BorderLayout(0, 6));
         entrada.setOpaque(false);
@@ -327,6 +328,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         botones.add(btnHistorial);
         entrada.add(botones, BorderLayout.SOUTH);
         cobro.add(entrada);
+        DisenoAdaptativoV2.columnas(cobro, 850, 2, 1, 2, 7);
         inferior.add(cobro, BorderLayout.CENTER);
         lblMensaje = etiqueta("Cargando cuotas...", 11, GRIS, false);
         inferior.add(lblMensaje, BorderLayout.SOUTH);
@@ -346,7 +348,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         add(zonaCentral, BorderLayout.CENTER);
         addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent e) {
-                int alto = Math.max(155, Math.min(275, (int) (getHeight() * 0.34)));
+                int alto = Math.max(155, Math.min(255, (int) (getHeight() * 0.29)));
                 if (scroll.getPreferredSize().height != alto) {
                     scroll.setPreferredSize(new Dimension(0, alto));
                     zonaCentral.revalidate();
@@ -1093,7 +1095,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                         "Préstamo finalizado", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
                 if (op == JOptionPane.YES_OPTION) {
                     int id = cierre.prestamoDePago(idPago);
-                    net.sf.jasperreports.view.JasperViewer.viewReport(
+                    VisorReportePremiumV2.mostrar(
                             new ServicioV2.ReporteCancelacionCreditoV2().generar(id), false);
                 }
             }
@@ -1297,7 +1299,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
 
                     if(new ServicioV2.CierreCreditoServiceV2().pagoFinalizoPrestamo(idPago)){
                         int op=JOptionPane.showConfirmDialog(PanelCobranzaRapidaV2.this,"¡CRÉDITO FINALIZADO!\nEl cliente terminó de pagar el préstamo.\n¿Imprimir constancia de cancelación?","Préstamo cancelado",JOptionPane.YES_NO_OPTION,JOptionPane.INFORMATION_MESSAGE);
-                        if(op==JOptionPane.YES_OPTION){try{int id=new ServicioV2.CierreCreditoServiceV2().prestamoDePago(idPago);net.sf.jasperreports.view.JasperViewer.viewReport(new ServicioV2.ReporteCancelacionCreditoV2().generar(id),false);}catch(Exception ex){JOptionPane.showMessageDialog(PanelCobranzaRapidaV2.this,ex.getMessage(),"Impresión",JOptionPane.WARNING_MESSAGE);}}
+                        if(op==JOptionPane.YES_OPTION){try{int id=new ServicioV2.CierreCreditoServiceV2().prestamoDePago(idPago);VisorReportePremiumV2.mostrar(new ServicioV2.ReporteCancelacionCreditoV2().generar(id),false);}catch(Exception ex){JOptionPane.showMessageDialog(PanelCobranzaRapidaV2.this,ex.getMessage(),"Impresión",JOptionPane.WARNING_MESSAGE);}}
                     }
                     prepararSiguienteCobro();
 
@@ -1427,7 +1429,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
             @Override
             protected void done() {
                 try {
-                    net.sf.jasperreports.view.JasperViewer.viewReport(get(), false);
+                    VisorReportePremiumV2.mostrar(get(), false);
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(PanelCobranzaRapidaV2.this,
                             "El pago fue confirmado, pero no se pudo abrir el comprobante.\n"
