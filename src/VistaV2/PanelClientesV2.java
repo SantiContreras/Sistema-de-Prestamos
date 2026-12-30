@@ -16,13 +16,13 @@ public final class PanelClientesV2 extends JPanel {
     private final ClienteDaoV2 dao=new ClienteDaoV2();
     private final JTextField buscar=field();
     private final JComboBox<String> filtro=new JComboBox<>(new String[]{"TODOS","ACTIVO","INACTIVO"});
-    private final DefaultTableModel modelo=new DefaultTableModel(new String[]{"ID","CLIENTE","DNI","TELÉFONO","ESTADO","CRÉDITOS","SALDO PENDIENTE"},0){@Override public boolean isCellEditable(int r,int c){return false;}};
+    private final DefaultTableModel modelo=new DefaultTableModel(new String[]{"ID","CLIENTE","DNI","TELÉFONO","ESTADO","VIGENTES","FINALIZADOS","SALDO CONTRACTUAL","MORA PENDIENTE"},0){@Override public boolean isCellEditable(int r,int c){return false;}@Override public Class<?> getColumnClass(int c){return c==0||c==5||c==6?Integer.class:c>=7?java.math.BigDecimal.class:String.class;}};
     private final JTable tabla=new JTable(modelo);
     private final JLabel resumen=new JLabel("Cargando clientes...");
-    private final JLabel pie=new JLabel("PRESTAMIN V2  •  Gestión de clientes  •  Base prestamin_v2");
+    private final JLabel pie=new JLabel("Saldo contractual sin mora · Mora al día de consulta · REVISAR: cálculo incompleto");
     private final NumberFormat dinero=NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-AR"));
     private List<Cliente> clientes=new ArrayList<>();
-    private javax.swing.Timer debounce;
+    private javax.swing.Timer debounce;private int versionConsulta;
     public PanelClientesV2() { this(true); }
     PanelClientesV2(boolean consultarDatos) {
         setLayout(new BorderLayout(0,16));setBackground(BG);setBorder(new EmptyBorder(4,12,8,12));
@@ -31,12 +31,12 @@ public final class PanelClientesV2 extends JPanel {
         JLabel sub=new JLabel("Buscá, registrá y administrá los datos de tus clientes.");sub.setForeground(MUTED);
         JPanel head=new JPanel(new GridLayout(2,1,0,3));head.setOpaque(false);head.add(titulo);head.add(sub);
         JPanel acciones=new JPanel(new BorderLayout(12,0));acciones.setOpaque(false);
-        JPanel filtros=new JPanel(new FlowLayout(FlowLayout.LEFT,9,3));filtros.setOpaque(false);
+        JPanel filtros=new JPanel(new TemaPremiumV2.Flujo(FlowLayout.LEFT,9,3));filtros.setOpaque(false);
         buscar.setPreferredSize(new Dimension(245,35));buscar.setToolTipText("Nombre, apellido, DNI, teléfono o ID");
         filtros.add(new JLabel("Buscar:"));filtros.add(buscar);filtros.add(new JLabel("Estado:"));
         filtro.setPreferredSize(new Dimension(132,38));filtro.setBackground(Color.WHITE);filtro.setFont(new Font("SansSerif",Font.PLAIN,13));filtros.add(filtro);
         filtros.add(button("↻  Actualizar",BLUE,()->cargar()));acciones.add(filtros,BorderLayout.WEST);
-        JPanel botones=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,3));botones.setOpaque(false);
+        JPanel botones=new JPanel(new TemaPremiumV2.Flujo(FlowLayout.RIGHT,8,3));botones.setOpaque(false);
         botones.add(button("＋  Nuevo cliente",GREEN,()->editar(null)));
         botones.add(button("✎  Editar",BLUE,()->editarSeleccionado()));
         botones.add(button("Cobranzas",BLUE,()->{Cliente c=seleccionado();if(c!=null&&SwingUtilities.getWindowAncestor(this) instanceof PrincipalV2 principal)principal.abrirClienteCobranza(c.id());}));
@@ -57,7 +57,8 @@ public final class PanelClientesV2 extends JPanel {
             if(c==4)setFont(getFont().deriveFont(Font.BOLD));return this;
         }});
         tabla.getColumnModel().getColumn(0).setPreferredWidth(45);tabla.getColumnModel().getColumn(1).setPreferredWidth(220);
-        tabla.getColumnModel().getColumn(6).setPreferredWidth(150);
+        tabla.getColumnModel().getColumn(7).setPreferredWidth(150);tabla.getColumnModel().getColumn(8).setPreferredWidth(145);
+        tabla.setDefaultRenderer(java.math.BigDecimal.class,new DefaultTableCellRenderer(){public Component getTableCellRendererComponent(JTable t,Object v,boolean sel,boolean focus,int r,int c){super.getTableCellRendererComponent(t,v,sel,focus,r,c);setHorizontalAlignment(RIGHT);setText(v==null?"REVISAR":dinero.format(v));setForeground(v==null?new Color(173,109,26):NAVY);return this;}});
         tabla.setAutoCreateRowSorter(true);
         tabla.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(e.getClickCount()==2)editarSeleccionado();}});
         JScrollPane scroll=new JScrollPane(tabla);scroll.setBorder(BorderFactory.createLineBorder(new Color(210,225,241)));
@@ -70,15 +71,15 @@ public final class PanelClientesV2 extends JPanel {
     private static JTextField field(){JTextField t=new JTextField();t.setFont(new Font("SansSerif",Font.PLAIN,14));t.setBackground(Color.WHITE);t.setForeground(NAVY);t.setCaretColor(BLUE);t.setBorder(new CompoundBorder(new LineBorder(new Color(183,205,229),1,true),new EmptyBorder(7,11,7,11)));return t;}
     private static JButton button(String text,Color bg,Runnable action){JButton b=new JButton(text);b.setFont(new Font("SansSerif",Font.BOLD,12));b.setForeground(Color.WHITE);b.setBackground(bg);b.setOpaque(true);b.setBorder(new EmptyBorder(11,14,11,14));b.setFocusPainted(false);b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));b.addActionListener(e->action.run());return b;}
     private void cargar(){
-        String texto=buscar.getText(),estado=(String)filtro.getSelectedItem();
+        String texto=buscar.getText(),estado=(String)filtro.getSelectedItem();final int version=++versionConsulta;
         resumen.setText("Consultando clientes...");
         new SwingWorker<List<Cliente>,Void>(){
-            @Override protected List<Cliente> doInBackground()throws Exception{return dao.buscar(texto,estado);}
+            @Override protected List<Cliente> doInBackground()throws Exception{return dao.buscarCartera(texto,estado);}
             @Override protected void done(){try{
                 // Evita que una búsqueda antigua sobrescriba el resultado más reciente.
-                if(!Objects.equals(texto,buscar.getText())||!Objects.equals(estado,filtro.getSelectedItem()))return;
+                if(version!=versionConsulta||!Objects.equals(texto,buscar.getText())||!Objects.equals(estado,filtro.getSelectedItem()))return;
                 clientes=get();modelo.setRowCount(0);int activos=0;
-                for(Cliente c:clientes){if(!"INACTIVO".equalsIgnoreCase(c.estado()))activos++;modelo.addRow(new Object[]{c.id(),c.nombreCompleto(),c.dni(),c.telefono(),c.estado(),c.prestamos(),dinero.format(c.saldo())});}
+                for(Cliente c:clientes){if(!"INACTIVO".equalsIgnoreCase(c.estado()))activos++;modelo.addRow(new Object[]{c.id(),c.nombreCompleto(),c.dni(),c.telefono(),c.estado(),c.vigentes(),c.finalizados(),c.saldo(),c.mora()});}
                 resumen.setText("Clientes encontrados: "+clientes.size()+"   |   Activos en la búsqueda: "+activos+"   |   Máximo 300 resultados");
             }catch(Exception ex){resumen.setText("No se pudo consultar clientes");error(ex);}}
         }.execute();

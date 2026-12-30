@@ -69,7 +69,10 @@ public class PanelCobranzaRapidaV2 extends JPanel {
     private JButton btnDetalle;
     private JButton btnVerificar;
     private JButton btnDistribuido;
-    private JButton btnHistorial, btnTotal, btnAgenda, btnRecomendada;
+    private JButton btnHistorial, btnTotal, btnAgenda, btnRecomendada,btnLimpiar,btnNumero;
+    private JCheckBox soloSeleccionada;
+    private JLabel deudaVencida, deudaSemana, saldoContractual;
+    private int ultimoPrestamo=-1;private LocalDate corte;
     private final java.util.Map<Integer,RegistroCuota> porCuota=new java.util.HashMap<>();
     private boolean abrirAgendaInicial;
     private int elegirPrestamoInicial=-1, elegirClienteInicial=-1, elegirCuotaInicial=-1, ultimaSeleccion=-1;
@@ -103,7 +106,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
     public static PanelCobranzaRapidaV2 conAgenda(){PanelCobranzaRapidaV2 p=new PanelCobranzaRapidaV2();p.abrirAgendaInicial=true;return p;}
     PanelCobranzaRapidaV2(boolean consultarDatos) {
         construirInterfaz();
-        DisenoAdaptativoV2.contenidoDesplazable(this, 490);
+        DisenoAdaptativoV2.contenidoDesplazable(this, 495);
         if(consultarDatos) recuperarOperacionesAlInicio();
     }
 
@@ -218,7 +221,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         info.setOpaque(false);
         info.add(lblClienteSeleccionado);
         info.add(lblResumenCliente);
-        info.setPreferredSize(new Dimension(350, 46));
+        info.setPreferredSize(new Dimension(290, 46));
         cliente.add(info, BorderLayout.WEST);
         panelTarjetasPrestamo = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         panelTarjetasPrestamo.setOpaque(false);
@@ -227,7 +230,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         prestamos.setBorder(null);
         prestamos.setOpaque(false);
         prestamos.getViewport().setOpaque(false);
-        prestamos.setPreferredSize(new Dimension(720, 68));
+        prestamos.setPreferredSize(new Dimension(720, 80));
         prestamos.setMinimumSize(new Dimension(120, 46));
         prestamos.getHorizontalScrollBar().setUnitIncrement(18);
         cliente.add(prestamos, BorderLayout.CENTER);
@@ -235,7 +238,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         add(superior, BorderLayout.NORTH);
 
         modelo = new DefaultTableModel(new String[]{"ID_CUOTA", "Cliente", "DNI", "Préstamo",
-                "Cuota", "Vencimiento", "Importe", "Abonado", "Saldo", "Estado", "Mora pendiente", "Estado mora", "Vencimiento / situación"}, 0) {
+                "Cuota", "Vencimiento", "Importe", "Abonado", "Saldo cuota", "Estado cuota", "Mora pendiente", "Estado mora", "Situación"}, 0) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
             @Override public Class<?> getColumnClass(int col) {
                 if (col == 0 || col == 3 || col == 4) return Integer.class;
@@ -280,7 +283,8 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         tabla.getColumnModel().getColumn(5).setPreferredWidth(130);
         tabla.getColumnModel().getColumn(6).setPreferredWidth(115);
         tabla.getColumnModel().getColumn(7).setPreferredWidth(105);
-        tabla.getColumnModel().getColumn(8).setPreferredWidth(142);
+        tabla.getColumnModel().getColumn(8).setPreferredWidth(185);
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         tabla.putClientProperty("prestamin.agenda.columna",12);
         tabla.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) actualizarSeleccion();
@@ -298,92 +302,66 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         // La altura se ajusta al tamaño real de la ventana, sin ocupar todo el centro.
         scroll.setPreferredSize(new Dimension(0, 180));
 
-        // Cobro fijo abajo: siempre visible incluso en notebooks de poca altura.
-        JPanel inferior = new JPanel(new BorderLayout(0, 4));
-        inferior.setBackground(Color.WHITE);
-        inferior.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(188, 207, 231)),
-                new EmptyBorder(7, 10, 6, 10)));
-        lblSeleccion = etiqueta("Seleccioná una cuota para cobrar", 13, AZUL, true);
-        JPanel cabPago=new JPanel(new BorderLayout(6,0));cabPago.setOpaque(false);
-        cabPago.add(lblSeleccion,BorderLayout.CENTER);
-        btnRecomendada=boton("Primera pendiente",AZUL,156);
-        btnRecomendada.setToolTipText("Volver a la primera obligación pendiente, incluyendo mora");
-        btnRecomendada.addActionListener(e->{cmbEstado.setSelectedItem("TODAS");tabla.clearSelection();seleccionarRecomendada();actualizarSeleccion();});
-        cabPago.add(btnRecomendada,BorderLayout.EAST);inferior.add(cabPago, BorderLayout.NORTH);
-        JPanel cobro = new JPanel(new GridLayout(1, 2, 10, 0));
-        cobro.setOpaque(false);
-        JPanel resumen = new JPanel(new GridLayout(1, 3, 5, 0));
-        resumen.setOpaque(false);
-        lblSaldoCuota = etiqueta("—", 16, AZUL, true);
-        lblMora = etiqueta("No incluida", 14, NARANJA, true);
-        lblTotalCobrar = etiqueta("—", 16, AZUL, true);
-        resumen.add(bloqueImporte("Saldo de la cuota", lblSaldoCuota));
-        resumen.add(bloqueImporte("Mora", lblMora));
-        resumen.add(bloqueImporte("Total cuota + mora", lblTotalCobrar));
-        cobro.add(resumen);
-        JPanel entrada = new JPanel(new BorderLayout(0, 6));
-        entrada.setOpaque(false);
-        entrada.add(etiqueta("Importe recibido ($)", 12, AZUL, true), BorderLayout.NORTH);
-        txtImporte = new JTextField();
-        txtImporte.setFont(new Font("Segoe UI", Font.BOLD, 17));
-        txtImporte.setPreferredSize(new Dimension(130, 32));
-        txtImporte.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(178, 198, 224)), new EmptyBorder(5, 10, 5, 10)));
-        entrada.add(txtImporte, BorderLayout.CENTER);
-        JPanel botones = new JPanel(new GridLayout(2, 3, 6, 4));
-        botones.setOpaque(false);
-        btnCobrar = boton("Cobrar importe", VERDE, 135);
-        btnTotal=boton("Cobrar total", VERDE, 125);btnTotal.addActionListener(e->{RegistroCuota r=cuotaSeleccionada();if(r!=null&&r.mora!=null){txtImporte.setText(r.saldo.add(r.mora).toPlainString().replace(".",","));registrarCobro();}});
-        botones.add(btnTotal);
-        btnDetalle = boton("Ver detalle", AZUL, 125);
-        botones.add(btnCobrar);
-        botones.add(btnDetalle);
-        btnDistribuido = boton("Cobro distribuido", AZUL, 160);
-        btnHistorial = boton("Historial / Anular", NARANJA, 160);
-        botones.add(btnDistribuido);
-        botones.add(btnHistorial);
-        JButton buscarPrestamo=boton("Nº préstamo", AZUL,120);buscarPrestamo.addActionListener(e->{if(ocupado)return;String id=JOptionPane.showInputDialog(this,"Número de préstamo");if(id!=null)try{if(!abrirPrestamo(Integer.parseInt(id.trim())))aviso("No se encontró ese préstamo.");}catch(NumberFormatException ex){aviso("Número inválido.");}});botones.add(buscarPrestamo);
-        entrada.add(botones, BorderLayout.SOUTH);
-        cobro.add(entrada);
-        DisenoAdaptativoV2.columnas(cobro, 850, 2, 1, 2, 7);
-        inferior.add(cobro, BorderLayout.CENTER);
-        lblMensaje = etiqueta("Cargando cuotas...", 11, GRIS, false);
-        inferior.add(lblMensaje, BorderLayout.SOUTH);
-        // Tabla y formulario forman un único bloque, sin un vacío entre ambos.
-        // El espacio libre queda DEBAJO del formulario, no antes del importe.
-        JPanel bloqueTrabajo = new JPanel();
-        bloqueTrabajo.setOpaque(false);
-        bloqueTrabajo.setLayout(new BoxLayout(bloqueTrabajo, BoxLayout.Y_AXIS));
-        scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
-        inferior.setAlignmentX(Component.LEFT_ALIGNMENT);
-        bloqueTrabajo.add(inferior);
-        bloqueTrabajo.add(Box.createVerticalStrut(7));
-        bloqueTrabajo.add(scroll);
-        JPanel zonaCentral = new JPanel(new BorderLayout());
-        zonaCentral.setOpaque(false);
-        zonaCentral.add(bloqueTrabajo, BorderLayout.NORTH);
-        add(zonaCentral, BorderLayout.CENTER);
-        addComponentListener(new ComponentAdapter() {
-            @Override public void componentResized(ComponentEvent e) {
-                int alto = Math.max(155, Math.min(255, (int) (getHeight() * 0.29)));
-                if (scroll.getPreferredSize().height != alto) {
-                    scroll.setPreferredSize(new Dimension(0, alto));
-                    zonaCentral.revalidate();
-                }
-            }
-        });
-        btnCobrar.addActionListener(e -> registrarCobro());
-        btnDetalle.addActionListener(e -> verDetalle());
-        btnDistribuido.addActionListener(e -> registrarCobroDistribuido());
-        btnHistorial.addActionListener(e -> abrirHistorialPrestamo());
-        txtImporte.addActionListener(e -> registrarCobro());
+        JPanel trabajo=new JPanel(new BorderLayout(0,7));trabajo.setOpaque(false);
+        deudaVencida=etiqueta("—",20,ROJO,true);deudaVencida.setToolTipText("Obligaciones con vencimiento anterior a hoy; incluye las vencidas de esta semana.");
+        deudaSemana=etiqueta("—",20,new Color(105,62,195),true);deudaSemana.setToolTipText("Domingo a sábado. Puede incluir vencidas; no sumar ambas tarjetas.");
+        saldoContractual=etiqueta("—",20,AZUL,true);
+        JPanel indicadores=new JPanel(new GridLayout(1,3,7,7));indicadores.setOpaque(false);
+        indicadores.add(tarjetaImporte("Vencido · cuota + mora",deudaVencida));
+        indicadores.add(tarjetaImporte("Esta semana · incluye vencidas",deudaSemana));
+        indicadores.add(tarjetaImporte("Saldo contractual · sin mora",saldoContractual));
+        trabajo.add(indicadores,BorderLayout.NORTH);
+
+        JPanel cobro = new JPanel(new GridLayout(1,2,8,8));cobro.setOpaque(false);
+        JPanel recomendacion=tarjeta();
+        lblSeleccion=etiqueta("Seleccioná un cliente y un préstamo",14,AZUL,true);
+        recomendacion.add(lblSeleccion,BorderLayout.NORTH);
+        lblSaldoCuota=etiqueta("—",16,AZUL,true);lblMora=etiqueta("—",16,NARANJA,true);lblTotalCobrar=etiqueta("—",19,AZUL,true);
+        JPanel resumen=new JPanel(new GridLayout(1,3,7,0));resumen.setOpaque(false);
+        resumen.add(bloqueImporte("Saldo cuota",lblSaldoCuota));resumen.add(bloqueImporte("Mora",lblMora));resumen.add(bloqueImporte("Total sugerido",lblTotalCobrar));
+        recomendacion.add(resumen,BorderLayout.CENTER);
+        JPanel ajustar=new JPanel(new TemaPremiumV2.Flujo(FlowLayout.LEFT,5,2));ajustar.setOpaque(false);
+        btnRecomendada=boton("Primera pendiente",AZUL,150);
+        btnRecomendada.addActionListener(e->{soloSeleccionada.setSelected(false);cmbEstado.setSelectedItem("TODAS");tabla.clearSelection();seleccionarRecomendada();actualizarSeleccion();});
+        soloSeleccionada=new JCheckBox("Solo cuota seleccionada");soloSeleccionada.setOpaque(false);
+        soloSeleccionada.setToolTipText("Excepción: limitar el pago a la cuota elegida (incluida su mora).");
+        soloSeleccionada.addActionListener(e->{txtImporte.setText("");actualizarSeleccion();});
+        ajustar.add(btnRecomendada);ajustar.add(soloSeleccionada);recomendacion.add(ajustar,BorderLayout.SOUTH);
+        cobro.add(recomendacion);
+
+        JPanel entrada=tarjeta();
+        JPanel encabezado=new JPanel(new BorderLayout(3,2));encabezado.setOpaque(false);
+        encabezado.add(etiqueta("Importe recibido ($)",13,AZUL,true),BorderLayout.NORTH);
+        txtImporte=new JTextField();txtImporte.setFont(new Font("Segoe UI",Font.BOLD,22));txtImporte.setPreferredSize(new Dimension(150,32));
+        encabezado.add(txtImporte,BorderLayout.CENTER);entrada.add(encabezado,BorderLayout.NORTH);
+        JPanel atajos=new JPanel(new TemaPremiumV2.Flujo(FlowLayout.LEFT,5,2));atajos.setOpaque(false);
+        btnTotal=boton("Una cuota",AZUL,110);btnTotal.addActionListener(e->{RegistroCuota r=objetivo();if(r!=null&&r.mora!=null)ponerImporte(r.saldo.add(r.mora));});
+        btnDistribuido=boton("Total vencido",AZUL,128);btnDistribuido.addActionListener(e->{soloSeleccionada.setSelected(false);actualizarSeleccion();BigDecimal d=deuda(false);if(d!=null)ponerImporte(d);});
+        btnLimpiar=boton("Limpiar",GRIS,92);btnLimpiar.addActionListener(e->txtImporte.setText(""));
+        atajos.add(btnTotal);atajos.add(btnDistribuido);atajos.add(btnLimpiar);entrada.add(atajos,BorderLayout.CENTER);
+        btnCobrar=boton("Previsualizar cobro",VERDE,190);btnCobrar.addActionListener(e->registrarCobro());
+        btnCobrar.setToolTipText("Revisá la distribución antes de confirmar. No registra el pago todavía.");
+        entrada.add(btnCobrar,BorderLayout.SOUTH);cobro.add(entrada);
+        DisenoAdaptativoV2.columnas(cobro,680,2,1,2,8);trabajo.add(cobro,BorderLayout.CENTER);
+        JPanel utilidades=new JPanel(new TemaPremiumV2.Flujo(FlowLayout.LEFT,6,2));utilidades.setOpaque(false);
+        btnDetalle=boton("Ver detalle",AZUL,125);btnDetalle.addActionListener(e->verDetalle());
+        btnHistorial=boton("Historial de pagos",AZUL,170);btnHistorial.setToolTipText("Consultar, anular o reimprimir comprobantes de pagos.");btnHistorial.addActionListener(e->abrirHistorialPrestamo());
+        btnNumero=boton("Nº préstamo",AZUL,120);btnNumero.addActionListener(e->{if(ocupado)return;String id=JOptionPane.showInputDialog(this,"Número de préstamo");if(id!=null)try{if(!abrirPrestamo(Integer.parseInt(id.trim())))aviso("No se encontró ese préstamo.");}catch(NumberFormatException ex){aviso("Número inválido.");}});
+        utilidades.add(btnDetalle);utilidades.add(btnHistorial);utilidades.add(btnNumero);
+        utilidades.add(etiqueta("Violeta: semana · Azul: hoy · Rojo: vencida · Verde: saldada",11,GRIS,false));
+        trabajo.add(utilidades,BorderLayout.SOUTH);
+        JPanel zonaCentral=new JPanel(new BorderLayout(0,6));zonaCentral.setOpaque(false);
+        zonaCentral.add(trabajo,BorderLayout.NORTH);
+        scroll.setPreferredSize(new Dimension(0,120));zonaCentral.add(scroll,BorderLayout.CENTER);
+        lblMensaje=etiqueta("Seleccioná un préstamo para empezar.",11,GRIS,false);zonaCentral.add(lblMensaje,BorderLayout.SOUTH);
+        add(zonaCentral,BorderLayout.CENTER);
+        txtImporte.addActionListener(e->registrarCobro());
         cmbEstado.addActionListener(e -> aplicarFiltros());
         actualizarBotones();
     }
 
     private JPanel bloqueImporte(String titulo, JLabel valor) {
-        JPanel panel = new JPanel(new BorderLayout(0, 7));
+        JPanel panel = new JPanel(new BorderLayout(0, 3));
         panel.setOpaque(false);
         panel.add(etiqueta(titulo, 12, GRIS, false), BorderLayout.NORTH);
         panel.add(valor, BorderLayout.CENTER);
@@ -402,7 +380,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
 
         ocupado = true;
         actualizarBotones();
-
+        final LocalDate fechaConsulta=LocalDate.now();
         lblMensaje.setText(
                 "Consultando cuotas en MariaDB...");
 
@@ -413,7 +391,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                     throws Exception {
 
                 List<RegistroCuota> lista = new ArrayList<>();
-                for(AgendaCuotasV2.Cuota q:new AgendaCuotasV2().consultar(LocalDate.now())){
+                for(AgendaCuotasV2.Cuota q:new AgendaCuotasV2().consultar(fechaConsulta)){
                     RegistroCuota r=new RegistroCuota();
                     r.idCuota=q.id;r.idPrestamo=q.prestamo;r.idCliente=q.cliente;r.numero=q.numero;
                     r.vencimiento=q.vencimiento;r.importe=q.importe;r.abonado=q.abonado;r.saldo=q.saldo;r.estado=q.estadoCuota;
@@ -431,7 +409,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
 
                 try {
 
-                    registros = get();
+                    registros = get();corte=fechaConsulta;
                     porCuota.clear();for(RegistroCuota r:registros)porCuota.put(r.idCuota,r);
                     modelo.setRowCount(0);
 
@@ -451,7 +429,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                             r.abonado,
                             r.saldo,
                             r.saldo.signum()==0?"PAGADA":r.abonado.signum()>0?"PARCIAL":"PENDIENTE",
-                            r.mora, r.estadoMora, r.situacion
+                            r.mora, r.estadoMora, AgendaCuotasV2.situacionVisual(r.vencimiento,corte,r.situacion)
                         });
                     }
 
@@ -471,11 +449,11 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                     if(abrirAgendaInicial){abrirAgendaInicial=false;SwingUtilities.invokeLater(()->abrirAgenda());}
                     lblMensaje.setText(
                             "Consulta finalizada. "
-                            + "Seleccioná una cuota para registrar el cobro.");
+                            + "Ingresá un importe y previsualizá su distribución.");
 
                 } catch (Exception ex) {
 
-                    registros.clear();porCuota.clear();modelo.setRowCount(0);controlInicializado=false;
+                    registros.clear();porCuota.clear();modelo.setRowCount(0);controlInicializado=false;prestamoActivo=-1;actualizarTarjetas();actualizarSeleccion();
                     mostrarError(ex);
                     lblMensaje.setText("No se pudieron cargar las cuotas.");
 
@@ -732,7 +710,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
             java.util.Map<Integer, Integer> cuotas = new java.util.TreeMap<>();
             for (RegistroCuota r : registros) {
                 if (r.idCliente != cliente) continue;
-                saldos.merge(r.idPrestamo, r.saldo.add(r.mora==null?BigDecimal.ZERO:r.mora), BigDecimal::add);
+                saldos.merge(r.idPrestamo, r.saldo, BigDecimal::add);
                 cuotas.merge(r.idPrestamo, 1, Integer::sum);
             }
             if(prestamoActivo<0 && saldos.size()==1)prestamoActivo=saldos.keySet().iterator().next();
@@ -752,10 +730,12 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                 tarjeta.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(elegido ? new Color(0, 157, 219) : new Color(205, 219, 233), elegido ? 2 : 1),
                         new EmptyBorder(5, 10, 5, 10)));
-                tarjeta.setPreferredSize(new Dimension(210, bien.isEmpty()?44:58));
+                tarjeta.setPreferredSize(new Dimension(222, bien.isEmpty()?48:65));
+                tarjeta.setEnabled(!ocupado);
                 tarjeta.setToolTipText(bien.isEmpty() ? "Préstamo #" + id : "Bien financiado: " + bien);
                 tarjeta.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 tarjeta.addActionListener(ev -> {
+                    if(ocupado)return;
                     prestamoActivo = id;
                     txtImporte.setText("");
                     tabla.clearSelection();
@@ -846,7 +826,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                 cantidad++;
             }
             lblResumenCliente.setText("Préstamo #" + prestamoSeleccionado + " · "
-                    + cantidad + " cuotas · Saldo contractual: " + moneda.format(saldoPrestamo));
+                    + cantidad + " cuotas registradas");
 
         }
         seleccionarRecomendada();
@@ -875,75 +855,59 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         return porCuota.get(idCuota);
     }
 
-    private void actualizarSeleccion() {
-
-        RegistroCuota r = cuotaSeleccionada();
-        int nueva=r==null?-1:r.idCuota;if(nueva!=ultimaSeleccion){ultimaSeleccion=nueva;if(txtImporte!=null)txtImporte.setText("");}
-
-        if (r == null) {
-
-            lblSeleccion.setText("Seleccioná un cliente y un préstamo para cobrar");lblSeleccion.setForeground(AZUL);
-
-        } else {
-
-            RegistroCuota primera=primeraPendiente();
-            boolean sugerida=primera!=null&&primera.idCuota==r.idCuota;
-            String prefijo=sugerida?"Cuota recomendada":"Cuota seleccionada";
-            lblSeleccion.setText(prefijo+" · Nº "+r.numero+" · "+r.vencimiento.format(formatoFecha)+" · "+r.situacion
-                    +(r.vencimiento.isAfter(LocalDate.now())?" · Anticipo":""));
-            lblSeleccion.setForeground(sugerida?AZUL:NARANJA);
+    private JPanel tarjeta(){
+        JPanel p=new JPanel(new BorderLayout(0,3));p.setBackground(Color.WHITE);
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(PremiumUIV2.LINEA,1,true),new EmptyBorder(5,11,6,11)));return p;
+    }
+    private JPanel tarjetaImporte(String titulo,JLabel valor){JPanel p=tarjeta();p.add(etiqueta(titulo,11,GRIS,false),BorderLayout.NORTH);p.add(valor,BorderLayout.CENTER);return p;}
+    private RegistroCuota objetivo(){return soloSeleccionada!=null&&soloSeleccionada.isSelected()?cuotaSeleccionada():primeraPendiente();}
+    private void ponerImporte(BigDecimal d){txtImporte.setText(d.toPlainString().replace(".",","));txtImporte.requestFocusInWindow();}
+    private BigDecimal deuda(boolean semana){
+        LocalDate hoy=LocalDate.now(),inicio=AgendaCuotasV2.inicioSemana(hoy);BigDecimal suma=BigDecimal.ZERO;
+        for(RegistroCuota q:registros)if(q.idPrestamo==prestamoElegido()){
+            if(q.vencimiento==null)return null;
+            boolean entra=semana?!q.vencimiento.isBefore(inicio)&&!q.vencimiento.isAfter(inicio.plusDays(6)):q.vencimiento.isBefore(hoy);
+            if(entra){if(q.mora==null)return null;suma=suma.add(q.saldo).add(q.mora);}
+        }return suma;
+    }
+    private void actualizarSeleccion(){
+        if(soloSeleccionada==null||txtImporte==null||deudaVencida==null)return;
+        int prestamo=prestamoElegido();
+        if(ultimoPrestamo!=prestamo){ultimoPrestamo=prestamo;soloSeleccionada.setSelected(false);txtImporte.setText("");}
+        RegistroCuota r=objetivo();int nueva=r==null?-1:r.idCuota;
+        if(nueva!=ultimaSeleccion){ultimaSeleccion=nueva;if(soloSeleccionada.isSelected())txtImporte.setText("");}
+        if(prestamo<=0){deudaVencida.setText("—");deudaSemana.setText("—");saldoContractual.setText("—");}
+        else{
+            BigDecimal v=deuda(false),w=deuda(true),saldo=registros.stream().filter(q->q.idPrestamo==prestamo).map(q->q.saldo).reduce(BigDecimal.ZERO,BigDecimal::add);
+            deudaVencida.setText(v==null?"REVISAR":moneda.format(v));deudaSemana.setText(w==null?"REVISAR":moneda.format(w));saldoContractual.setText(moneda.format(saldo));
         }
-
-        if (lblSaldoCuota != null) {
-            lblSaldoCuota.setText(r == null ? "—" : moneda.format(r.saldo));
-            if (r == null) { lblMora.setText("—"); lblTotalCobrar.setText("—"); }
-            else if(r.mora!=null){
-                lblMora.setText(moneda.format(r.mora));
-                lblTotalCobrar.setText(moneda.format(r.saldo.add(r.mora)));
-            }else{lblMora.setText("REVISAR");lblTotalCobrar.setText("—");}
-            lblMora.setToolTipText("Mora exigible incluida en el cobro.");
-        }
+        lblSeleccion.setText(r==null?(prestamo>0?"Sin obligación pendiente seleccionada":"Seleccioná un cliente y un préstamo"):(soloSeleccionada.isSelected()?"Cuota seleccionada":"Primera pendiente")+" · Nº "+r.numero+" · "+(r.vencimiento==null?"REVISAR":r.vencimiento.format(formatoFecha))+" · "+r.situacion);
+        lblSeleccion.setToolTipText(r==null?null:lblSeleccion.getText()+(r.vencimiento!=null&&r.vencimiento.isAfter(LocalDate.now())?" · Pago anticipado":" · La recomendación no necesariamente corresponde a esta semana."));
+        lblSaldoCuota.setText(r==null?"—":moneda.format(r.saldo));
+        lblMora.setText(r==null?"—":r.mora==null?"REVISAR":moneda.format(r.mora));
+        lblTotalCobrar.setText(r==null||r.mora==null?"—":moneda.format(r.saldo.add(r.mora)));
         actualizarBotones();
     }
-
-    private void actualizarBotones() {
-
-        if (btnCobrar == null) {
-            return;
-        }
-
-        RegistroCuota r = cuotaSeleccionada();
-
-        boolean seleccionValida =
-                r != null && !ocupado;
-        boolean prestamoValidado = r != null
-                && prestamoElegido() == r.idPrestamo;
-
-        boolean pendiente = referenciaPendiente != null || cantidadSinResolver > 0;
-        btnActualizar.setEnabled(!ocupado);
-        btnVerificar.setEnabled(!ocupado && pendiente);
-        btnBuscarCliente.setEnabled(!ocupado);if(btnAgenda!=null)btnAgenda.setEnabled(!ocupado);
-        txtImporte.setEnabled(!ocupado && !pendiente && prestamoElegido() > 0);
-
-        btnDetalle.setEnabled(seleccionValida);
-        if (btnHistorial != null) btnHistorial.setEnabled(!ocupado && prestamoElegido() > 0);
-        if (btnDistribuido != null) btnDistribuido.setEnabled(
-                controlInicializado && !ocupado && !pendiente && prestamoElegido() > 0 && registros.stream().anyMatch(q->q.idPrestamo==prestamoElegido()&&q.cobrable()) && registros.stream().noneMatch(q->q.idPrestamo==prestamoElegido()&&q.mora==null));
-
-        btnCobrar.setEnabled(
-                controlInicializado && !pendiente && seleccionValida
-                && prestamoValidado && clienteElegido() == r.idCliente
-                && "VIGENTE".equalsIgnoreCase(
-                        r.estadoPrestamo)
-                && r.cobrable());
-        if(btnTotal!=null)btnTotal.setEnabled(btnCobrar.isEnabled());
-        if(btnRecomendada!=null){RegistroCuota primera=primeraPendiente();btnRecomendada.setEnabled(!ocupado&&primera!=null&&(r==null||r.idCuota!=primera.idCuota));}
+    private void actualizarBotones(){
+        if(btnCobrar==null||btnNumero==null)return;
+        RegistroCuota r=objetivo(),sel=cuotaSeleccionada();
+        boolean pendiente=referenciaPendiente!=null||cantidadSinResolver>0;
+        boolean base=controlInicializado&&!ocupado&&!pendiente&&prestamoElegido()>0;
+        boolean sinError=registros.stream().noneMatch(q->q.idPrestamo==prestamoElegido()&&q.mora==null);
+        boolean habilitado=base&&r!=null&&r.idPrestamo==prestamoElegido()&&r.idCliente==clienteElegido()&&r.cobrable()&&(soloSeleccionada.isSelected()||sinError);
+        btnActualizar.setEnabled(!ocupado);btnVerificar.setEnabled(!ocupado&&pendiente);btnBuscarCliente.setEnabled(!ocupado);btnAgenda.setEnabled(!ocupado);btnNumero.setEnabled(!ocupado);
+        cmbEstado.setEnabled(!ocupado);tabla.setEnabled(!ocupado);
+        for(Component c:panelTarjetasPrestamo.getComponents())c.setEnabled(!ocupado);
+        btnDetalle.setEnabled(!ocupado&&sel!=null);btnHistorial.setEnabled(!ocupado&&prestamoElegido()>0);
+        btnCobrar.setEnabled(habilitado);txtImporte.setEnabled(habilitado);btnTotal.setEnabled(habilitado);btnLimpiar.setEnabled(!ocupado);
+        BigDecimal vencida=deuda(false);btnDistribuido.setEnabled(base&&sinError&&vencida!=null&&vencida.signum()>0&&primeraPendiente()!=null);
+        soloSeleccionada.setEnabled(base);btnRecomendada.setEnabled(!ocupado&&primeraPendiente()!=null);
     }
 
     private RegistroCuota primeraPendiente(){
         int prestamo=prestamoElegido();
         return registros.stream().filter(q->q.idPrestamo==prestamo&&"VIGENTE".equals(q.estadoPrestamo)&&(q.mora==null||q.cobrable()))
-                .min(java.util.Comparator.comparing((RegistroCuota q)->q.vencimiento).thenComparingInt(q->q.numero).thenComparingInt(q->q.idCuota)).orElse(null);
+                .min(java.util.Comparator.comparing((RegistroCuota q)->q.vencimiento,java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())).thenComparingInt(q->q.numero).thenComparingInt(q->q.idCuota)).orElse(null);
     }
     private void seleccionarCuota(int id){
         for(int v=0;v<tabla.getRowCount();v++){
@@ -987,75 +951,6 @@ public class PanelCobranzaRapidaV2 extends JPanel {
         }
         Window ventana = SwingUtilities.getWindowAncestor(this);
         new DialogHistorialPagosV2(ventana, prestamo, this::cargarCuotas).setVisible(true);
-    }
-
-    /** Cobro mixto distribuido de un préstamo completo, sin limitarse a la cuota seleccionada. */
-    private void registrarCobroDistribuido() {
-        final int prestamo = prestamoElegido();
-        if (prestamo <= 0 || ocupado || !controlInicializado
-                || referenciaPendiente != null || cantidadSinResolver > 0) {
-            aviso("Seleccioná un préstamo y resolvé los cobros pendientes antes de continuar.");
-            return;
-        }
-        final BigDecimal importe;
-        try { importe = leerImporte(); }
-        catch (Exception ex) { aviso(ex.getMessage()); return; }
-        final BigDecimal deuda;
-        final String desglose;
-        try { deuda = new CobranzaMixtaV2().simular(prestamo, LocalDate.now()).total; desglose=new CobranzaMixtaV2().previsualizar(prestamo,0,importe,LocalDate.now()); }
-        catch (Exception ex) { aviso("No se pudo consultar la deuda: " + ex.getMessage()); return; }
-        if (importe.compareTo(deuda) > 0) {
-            aviso("El cobro supera la deuda total: " + moneda.format(deuda));
-            return;
-        }
-        int confirmar = JOptionPane.showConfirmDialog(this,
-                "¿Confirmás el cobro DISTRIBUIDO?\n\nPréstamo: " + prestamo
-                + "\nImporte: " + moneda.format(importe)
-                + "\nDeuda cuota + mora: " + moneda.format(deuda)
-                + "\n\n"+desglose+"\nPuede incluir cuotas futuras. Se aplicará según la prioridad contractual.",
-                "Confirmar cobro distribuido", JOptionPane.YES_NO_OPTION);
-        if (confirmar != JOptionPane.YES_OPTION) return;
-        final String referencia = "V2-RAPIDA-DISTR-" + UUID.randomUUID();
-        final int ancla=registros.stream().filter(r->r.idPrestamo==prestamo).findFirst().orElseThrow().idCuota;
-        referenciaPendiente=referencia;cuotaPendiente=ancla;importePendiente=importe;
-        ocupado = true;
-        actualizarBotones();
-        lblMensaje.setText("Procesando cobro distribuido: " + referencia);
-        new SwingWorker<Long, Void>() {
-            @Override protected Long doInBackground() throws Exception {
-                CobroOperacionServiceV2 control=new CobroOperacionServiceV2();
-                control.registrarPendiente(ancla,importe,referencia);
-                long pago=new CobranzaMixtaV2().cobrar(prestamo,importe,referencia,LocalDate.now());
-                var op=control.verificarYActualizar(referencia);
-                if(!"CONFIRMADO".equals(op.getEstado())||op.getIdPago()==null||op.getIdPago()!=pago)throw new SQLException("Requiere verificación");
-                return pago;
-            }
-            @Override protected void done() {
-                ocupado = false;
-                try {
-                    long idPago = get();
-                    limpiarOperacionPendiente();cantidadSinResolver=0;
-                    JOptionPane.showMessageDialog(PanelCobranzaRapidaV2.this,
-                            "Cobro distribuido confirmado.\nPago: " + idPago
-                            + "\nImporte: " + moneda.format(importe)
-                            + "\nReferencia: " + referencia,
-                            "Cobro confirmado", JOptionPane.INFORMATION_MESSAGE);
-                    cargarCuotas();
-                    avisarFinalizacion(idPago);
-                    mostrarComprobantePago(idPago);
-                } catch (Exception ex) {
-                    // El commit puede haber ocurrido antes de una pérdida de conexión.
-                    // No reintentar automáticamente: consultar historial por referencia.
-                    JOptionPane.showMessageDialog(PanelCobranzaRapidaV2.this,
-                            "Resultado no confirmado. NO repitas el cobro.\n"
-                            + "Revisá Historial / Anular y buscá esta referencia:\n"
-                            + referencia + "\n\n" + causaReal(ex).getMessage(),
-                            "Verificar operación", JOptionPane.WARNING_MESSAGE);
-                    lblMensaje.setText("VERIFICAR COBRO: " + referencia);
-                    recuperarOperacionesAlInicio();
-                }
-            }
-        }.execute();
     }
 
     private void avisarFinalizacion(long idPago) {
@@ -1129,167 +1024,58 @@ public class PanelCobranzaRapidaV2 extends JPanel {
     // REGISTRAR COBRO
     // ===============================================
 
-    private void registrarCobro() {
-
-        if (ocupado) {
-            return;
-        }
-        if (!controlInicializado || cantidadSinResolver > 0 || referenciaPendiente != null) {
-            aviso("Existen operaciones sin verificar o aún se está revisando el registro.\n"
-                    + "Usá Verificar cobro antes de continuar.");
-            return;
-        }
-
-        RegistroCuota cuota = cuotaSeleccionada();
-
-        if (cuota == null) {
-            aviso("Seleccioná una cuota.");
-            return;
-        }
-        if (prestamoElegido() != cuota.idPrestamo) {
-            aviso("Primero seleccioná el préstamo específico en el filtro.\n"
-                    + "La vista general es únicamente de consulta.");
-            return;
-        }
-
-        if (!"VIGENTE".equalsIgnoreCase(
-                cuota.estadoPrestamo)) {
-
-            aviso("El préstamo no está vigente.");
-            return;
-        }
-
-        final BigDecimal importe;
-
-        try {
-
-            importe = leerImporte();
-
-        } catch (NumberFormatException ex) {
-
-            aviso(ex.getMessage());
-            return;
-        }
-
-        try {
-            var deuda = new CobranzaMixtaV2().simularCuota(cuota.idCuota, LocalDate.now());
-            if (importe.compareTo(deuda.total) > 0) {
-                aviso("El importe supera cuota + mora: " + moneda.format(deuda.total)); return;
+    private void registrarCobro(){
+        if(ocupado||!btnCobrar.isEnabled())return;
+        if(!LocalDate.now().equals(corte)){aviso("Cambió el día de operación. Se actualizarán cuotas y mora antes de cobrar.");cargarCuotas();return;}
+        final BigDecimal importe;try{importe=leerImporte();}catch(Exception ex){aviso(ex.getMessage());return;}
+        final int prestamo=prestamoElegido(),elegida=soloSeleccionada.isSelected()?objetivo().idCuota:0;
+        final String cliente=objetivo().cliente;
+        ocupado=true;actualizarBotones();lblMensaje.setText("Preparando distribución del cobro…");
+        new SwingWorker<CobranzaMixtaV2.VistaPrevia,Void>(){
+            protected CobranzaMixtaV2.VistaPrevia doInBackground()throws Exception{return new CobranzaMixtaV2().vistaPrevia(prestamo,elegida,importe,LocalDate.now());}
+            protected void done(){
+                try{
+                    var vista=get();
+                    if(!confirmarVista(vista,cliente)){ocupado=false;lblMensaje.setText("Vista previa cancelada · no se registró ningún pago.");actualizarBotones();return;}
+                    confirmarPago(vista,cliente);
+                }catch(Exception ex){ocupado=false;actualizarBotones();lblMensaje.setText("No se registró ningún pago.");aviso(causaReal(ex).getMessage());}
             }
-        } catch (Exception ex) { aviso("Error calculando mora: " + ex.getMessage()); return; }
-
-        // Jamás repetir automáticamente un cobro incierto.
-        if (referenciaPendiente != null) {
-            aviso("Existe una operación pendiente de verificar.\n"
-                    + "Referencia: " + referenciaPendiente
-                    + "\nUsá el botón Verificar cobro.");
-            return;
-        }
-
-        String preview;try{preview=new CobranzaMixtaV2().previsualizar(cuota.idPrestamo,cuota.idCuota,importe,LocalDate.now());}catch(Exception ex){aviso(ex.getMessage());return;}
-        String mensaje =
-                "¿Confirmás el cobro?\n\n"
-                + "Cliente: " + cuota.cliente
-                + "\nPréstamo: " + cuota.idPrestamo
-                + "\nCuota: " + cuota.numero
-                + "\nImporte: " + moneda.format(importe)+"\n"+preview+(cuota.vencimiento.isAfter(LocalDate.now())?"\nATENCIÓN: pago anticipado.":"");
-
-        int confirmacion = JOptionPane.showConfirmDialog(
-                this,
-                mensaje,
-                "Confirmar cobranza",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE);
-
-        if (confirmacion != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        final String referencia = "V2-RAPIDA-" + UUID.randomUUID();
-        referenciaPendiente = referencia;
-        cuotaPendiente = cuota.idCuota;
-        importePendiente = importe;
-
-        ocupado = true;
-        actualizarBotones();
-
-        lblMensaje.setText(
-                "Registrando cobro...");
-
-        new SwingWorker<Long, Void>() {
-
-            @Override
-            protected Long doInBackground()
-                    throws Exception {
-
-                CobroOperacionServiceV2 control = new CobroOperacionServiceV2();
-                // La referencia se guarda ANTES de enviar el cobro.
-                // Si falla el INSERT, nunca se intenta cobrar.
-                control.registrarPendiente(cuota.idCuota, importe, referencia);
-                long idPago = new CobranzaMixtaV2()
-                        .cobrarCuota(cuota.idCuota, importe, referencia, LocalDate.now());
-                // Una falla de verificación NO autoriza repetir el cobro.
-                CobroOperacionServiceV2.Operacion verificada =
-                        control.verificarYActualizar(referencia);
-                if (!"CONFIRMADO".equals(verificada.getEstado())
-                        || verificada.getIdPago() == null
-                        || verificada.getIdPago().longValue() != idPago) {
-                    throw new SQLException("El cobro requiere verificación. Referencia: " + referencia);
-                }
-                return idPago;
+        }.execute();
+    }
+    private boolean confirmarVista(CobranzaMixtaV2.VistaPrevia v,String cliente){
+        JPanel p=new JPanel(new BorderLayout(0,9));p.setBorder(new EmptyBorder(6,8,6,8));
+        JLabel titulo=etiqueta(cliente+" · Préstamo #"+v.prestamo()+" · "+(v.cuotaElegida()>0?"Solo cuota seleccionada":"Distribución automática"),14,AZUL,true);p.add(titulo,BorderLayout.NORTH);
+        DefaultTableModel m=new DefaultTableModel(new String[]{"Cuota","Vencimiento","A cuota","A mora","Total","Aplicación"},0){public boolean isCellEditable(int r,int c){return false;}};
+        BigDecimal c=BigDecimal.ZERO,mora=BigDecimal.ZERO;boolean anticipo=false;
+        for(var a:v.aplicaciones()){boolean futura=a.vencimiento().isAfter(v.fecha());anticipo|=futura;c=c.add(a.cuota());mora=mora.add(a.mora());m.addRow(new Object[]{a.numero(),a.vencimiento().format(formatoFecha),moneda.format(a.cuota()),moneda.format(a.mora()),moneda.format(a.total()),futura?"ANTICIPO":"EXIGIBLE"});}
+        JTable t=new JTable(m);t.setRowHeight(31);t.getTableHeader().setReorderingAllowed(false);JScrollPane scroll=new JScrollPane(t);scroll.setPreferredSize(new Dimension(660,Math.min(255,Math.max(90,31*(m.getRowCount()+1)))));p.add(scroll,BorderLayout.CENTER);
+        JPanel pie=new JPanel(new GridLayout(0,1,0,5));pie.add(etiqueta("Cuotas: "+moneda.format(c)+"   ·   Mora: "+moneda.format(mora)+"   ·   TOTAL: "+moneda.format(v.importe()),14,AZUL,true));
+        if(anticipo)pie.add(etiqueta("ATENCIÓN: el importe incluye pagos anticipados.",12,NARANJA,true));
+        pie.add(etiqueta("La distribución respeta vencimiento y prioridad del plan. Confirmá solo si es correcta.",11,GRIS,false));p.add(pie,BorderLayout.SOUTH);
+        TemaPremiumV2.aplicar(p);
+        return JOptionPane.showOptionDialog(this,p,"Previsualización del cobro",JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,new Object[]{"Cancelar","Confirmar cobro"}, "Cancelar")==1;
+    }
+    private void confirmarPago(CobranzaMixtaV2.VistaPrevia vista,String cliente){
+        final String referencia=(vista.cuotaElegida()>0?"V2-RAPIDA-":"V2-RAPIDA-DISTR-")+UUID.randomUUID();
+        final int ancla=vista.aplicaciones().get(0).idCuota();
+        referenciaPendiente=referencia;cuotaPendiente=ancla;importePendiente=vista.importe();lblMensaje.setText("Registrando cobro…");
+        new SwingWorker<Long,Void>(){
+            protected Long doInBackground()throws Exception{
+                CobroOperacionServiceV2 control=new CobroOperacionServiceV2();control.registrarPendiente(ancla,vista.importe(),referencia);
+                long pago=new CobranzaMixtaV2().cobrarConVistaPrevia(vista,referencia);
+                var op=control.verificarYActualizar(referencia);
+                if(!"CONFIRMADO".equals(op.getEstado())||op.getIdPago()==null||op.getIdPago().longValue()!=pago)throw new SQLException("El pago requiere verificación.");
+                return pago;
             }
-
-            @Override
-            protected void done() {
-
-                ocupado = false;
-
-                try {
-
-                    long idPago = get();
-
-                    limpiarOperacionPendiente();
-                    cantidadSinResolver = 0;
-
-                    int opcionImpresion = JOptionPane.showOptionDialog(
-                            PanelCobranzaRapidaV2.this,
-                            "COBRO REGISTRADO CORRECTAMENTE\n\n"
-                            + "Cliente: " + cuota.cliente
-                            + "\nCuota: " + cuota.numero
-                            + "\nImporte: " + moneda.format(importe)
-                            + "\nID de pago: " + idPago
-                            + "\nReferencia: " + referencia
-                            + "\n\n¿Querés ver e imprimir el comprobante?",
-                            "Prestamin V2 · Cobro confirmado",
-                            JOptionPane.DEFAULT_OPTION,
-                            JOptionPane.INFORMATION_MESSAGE,
-                            null,
-                            new Object[]{"Imprimir comprobante", "Cerrar"},
-                            "Imprimir comprobante");
-                    if (opcionImpresion == 0) {
-                        mostrarComprobantePago(idPago);
-                    }
-
-                    avisarFinalizacion(idPago);
-                    prepararSiguienteCobro();
-
-                } catch (Exception ex) {
-
-                    Throwable causa = causaReal(ex);
-                    JOptionPane.showMessageDialog(
-                            PanelCobranzaRapidaV2.this,
-                            "No se pudo confirmar el resultado del cobro.\n"
-                            + "NO vuelvas a registrarlo.\n\n"
-                            + "Referencia: " + referencia + "\n"
-                            + "Detalle: " + causa.getMessage() + "\n\n"
-                            + "Presioná Verificar cobro.",
-                            "Operación pendiente de verificación",
-                            JOptionPane.WARNING_MESSAGE);
-                    lblMensaje.setText("OPERACIÓN SIN VERIFICAR: " + referencia);
-                    recuperarOperacionesAlInicio();
-                }
+            protected void done(){
+                ocupado=false;long pago;
+                try{pago=get();}
+                catch(Exception ex){aviso("No se confirmó el cobro. NO lo repitas hasta verificar la operación.\nReferencia: "+referencia+"\n"+causaReal(ex).getMessage());recuperarOperacionesAlInicio();return;}
+                limpiarOperacionPendiente();cantidadSinResolver=0;
+                int op=JOptionPane.showOptionDialog(PanelCobranzaRapidaV2.this,"Cobro confirmado · "+cliente+"\nTotal: "+moneda.format(vista.importe())+"\nPago #"+pago,"Cobro registrado",JOptionPane.DEFAULT_OPTION,JOptionPane.INFORMATION_MESSAGE,null,new Object[]{"Imprimir comprobante","Cerrar"},"Imprimir comprobante");
+                if(op==0)mostrarComprobantePago(pago);
+                avisarFinalizacion(pago);prepararSiguienteCobro();
             }
-
         }.execute();
     }
 
@@ -1659,7 +1445,7 @@ public class PanelCobranzaRapidaV2 extends JPanel {
                 JTable t, Object v, boolean s,
                 boolean f, int fila, int columna) {
 
-            Object valor = v;
+            Object valor = v==null?"REVISAR":v;
 
             if (v instanceof BigDecimal) {
                 valor = moneda.format(v);

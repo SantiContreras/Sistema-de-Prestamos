@@ -19,6 +19,10 @@ public final class AgendaCuotasV2 {
         if(YearMonth.from(vence).equals(YearMonth.from(hoy)))return MES;
         return FUTURA;
     }
+    public static String situacionVisual(LocalDate vence,LocalDate hoy,String situacion){
+        if(VENCIDA.equals(situacion)&&vence!=null&&!vence.isBefore(inicioSemana(hoy))&&!vence.isAfter(inicioSemana(hoy).plusDays(6)))return "VENCIDA · ESTA SEMANA";
+        return situacion;
+    }
     public static final class Cuota {
         public int id,prestamo,cliente,numero,gracia;
         public String nombre,dni,bien,estadoPrestamo,estadoCuota,prioridad,situacion,error;

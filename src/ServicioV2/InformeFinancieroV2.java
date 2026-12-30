@@ -22,7 +22,7 @@ public final class InformeFinancieroV2 {
     public static final class Prestamo {
         public int id;public String cliente,tipo,estado,origen;
         public BigDecimal capital,total,saldo=Z,moraPendiente=Z,pactado=Z;
-        public boolean revisar;public int vencidas,cuotas;
+        public boolean revisar,moraIncompleta;public int vencidas,cuotas;public String alerta="";
         public final Totales periodo=new Totales();
         BigDecimal interesAcum=Z,cuotaAcum=Z;
     }
@@ -41,6 +41,9 @@ public final class InformeFinancieroV2 {
             catch(SQLException|RuntimeException e){c.rollback();throw e;}
         }
     }
+    private static void agregarMes(Map<Integer,Map<YearMonth,Totales>> porPrestamo,int id,YearMonth m,Totales t){
+        porPrestamo.computeIfAbsent(id,k->new HashMap<>()).computeIfAbsent(m,k->new Totales()).sumar(t);
+    }
     private Foto consultar(Connection c,Filtro f)throws SQLException{
         LocalDate hoy=LocalDate.now();Map<Integer,Prestamo> todos=new LinkedHashMap<>();
         try(PreparedStatement p=c.prepareStatement("""
@@ -54,21 +57,27 @@ public final class InformeFinancieroV2 {
             }
         }
         List<AgendaCuotasV2.Cuota> agenda=new AgendaCuotasV2().consultar(c,hoy);
-        for(var q:agenda){Prestamo x=todos.get(q.prestamo);if(x==null)continue;x.cuotas++;x.saldo=x.saldo.add(q.saldo);
-            if(q.mora==null)x.revisar=true;else x.moraPendiente=x.moraPendiente.add(q.mora);
-            if(AgendaCuotasV2.VENCIDA.equals(q.situacion)||q.saldo.signum()>0&&q.vencimiento.isBefore(hoy))x.vencidas++;
+        for(var q:agenda){Prestamo x=todos.get(q.prestamo);if(x==null)continue;x.cuotas++;x.saldo=x.saldo.add(q.saldo);x.pactado=x.pactado.add(q.importe);
+            if(q.mora==null){x.moraIncompleta=true;x.revisar=true;x.alerta="Mora o condición por revisar";}else x.moraPendiente=x.moraPendiente.add(q.mora);
+            if(AgendaCuotasV2.VENCIDA.equals(q.situacion)||q.saldo.signum()>0&&q.vencimiento!=null&&q.vencimiento.isBefore(hoy))x.vencidas++;
+        }
+        for(Prestamo x:todos.values()){
+            if(x.cuotas==0||x.pactado.compareTo(x.total)!=0){x.revisar=true;x.alerta="Cuotas no concilian con pactado";}
+            else if(!x.revisar&&"VIGENTE".equals(x.estado)&&x.saldo.signum()==0&&x.moraPendiente.signum()==0){x.revisar=true;x.alerta="Vigente sin deuda · revisar cierre";}
+            else if("FINALIZADO".equals(x.estado)&&(x.saldo.signum()>0||x.moraPendiente.signum()>0)){x.revisar=true;x.alerta="Finalizado con deuda";}
         }
         Map<Integer,Prestamo> seleccion=new LinkedHashMap<>();
         for(Prestamo x:todos.values()){
             if(!"TODOS".equals(f.tipo)&&!f.tipo.equals(x.tipo))continue;
             String busca=norm(f.busqueda);if(!norm(x.cliente).contains(busca)&&!String.valueOf(x.id).contains(busca))continue;
             boolean estado="TODOS".equals(f.estado)||f.estado.equals(x.estado)||"ATRASADO".equals(f.estado)&&x.vencidas>0
-                    ||"AL DIA".equals(f.estado)&&"VIGENTE".equals(x.estado)&&x.vencidas==0&&!x.revisar
-                    ||"REVISAR".equals(f.estado)&&x.revisar;
+                    ||"AL DIA".equals(f.estado)&&"VIGENTE".equals(x.estado)&&x.vencidas==0
+                    ||"REVISAR".equals(f.estado);
             if(estado)seleccion.put(x.id,x);
         }
         SortedMap<YearMonth,Totales> meses=new TreeMap<>();
         for(YearMonth m=YearMonth.from(f.desde);!m.isAfter(YearMonth.from(f.hasta));m=m.plusMonths(1))meses.put(m,new Totales());
+        Map<Integer,Map<YearMonth,Totales>> porPrestamoMes=new HashMap<>();
         // Las aplicaciones se agregan por pago y préstamo; nunca unir dos tablas uno-a-muchos directamente.
         String pagos="""
           SELECT a.id_prestamo,p.id_pago,DATE(p.fecha_pago),p.origen,SUM(a.cuota),SUM(a.mora)
@@ -92,16 +101,16 @@ public final class InformeFinancieroV2 {
                 if(!periodo(dia,f))continue;
                 Totales t=new Totales();
                 if(historico)t.historico=cuota.add(mora);else{t.cuota=cuota;t.mora=mora;t.interes=x.interesAcum.subtract(antes);}
-                x.periodo.sumar(t);meses.get(YearMonth.from(dia)).sumar(t);
+                x.periodo.sumar(t);agregarMes(porPrestamoMes,x.id,YearMonth.from(dia),t);
             }}
         }
         BigDecimal diferenciaGlobal=Z;
-        try(PreparedStatement p=c.prepareStatement("SELECT id_pago,importe FROM pago WHERE estado='CONFIRMADO' AND origen<>'HISTORICO' AND fecha_pago>=? AND fecha_pago<?")){
-            p.setDate(1,java.sql.Date.valueOf(f.desde));p.setDate(2,java.sql.Date.valueOf(f.hasta.plusDays(1)));
+        try(PreparedStatement p=c.prepareStatement("SELECT id_pago,importe,DATE(fecha_pago) FROM pago WHERE estado='CONFIRMADO' AND origen<>'HISTORICO' AND fecha_pago<?")){
+            p.setDate(1,java.sql.Date.valueOf(hoy.plusDays(1)));
             try(ResultSet r=p.executeQuery()){while(r.next()){
                 long id=r.getLong(1);BigDecimal dif=r.getBigDecimal(2).subtract(aplicado.getOrDefault(id,Z));
-                if(dif.signum()==0)continue;diferenciaGlobal=diferenciaGlobal.add(dif.abs());
-                Prestamo x=seleccion.get(prestamoPago.get(id));if(x!=null){x.revisar=true;x.periodo.diferencia=x.periodo.diferencia.add(dif);}
+                if(dif.signum()==0)continue;boolean enPeriodo=periodo(r.getDate(3).toLocalDate(),f);if(enPeriodo)diferenciaGlobal=diferenciaGlobal.add(dif.abs());
+                Prestamo x=seleccion.get(prestamoPago.get(id));if(x!=null){x.revisar=true;if(x.alerta.isBlank())x.alerta="Pago no concilia con aplicaciones";if(enPeriodo)x.periodo.diferencia=x.periodo.diferencia.add(dif);}
             }}
         }
         // Caja: incluye el ingreso original aunque luego se anule; reversión en su fecha real.
@@ -111,7 +120,7 @@ public final class InformeFinancieroV2 {
                 Prestamo x=seleccion.get(r.getInt(1));if(x==null)continue;
                 Totales t=new Totales();BigDecimal a=r.getBigDecimal(4);
                 switch(r.getString(3)){case "DESEMBOLSO"->t.desembolso=a;case "ANULACION_PAGO"->t.anulacion=a;default->t.entrada=a;}
-                x.periodo.sumar(t);meses.get(mes(r.getDate(2))).sumar(t);
+                x.periodo.sumar(t);agregarMes(porPrestamoMes,x.id,mes(r.getDate(2)),t);
             }}
         }
         try(PreparedStatement p=c.prepareStatement("""
@@ -125,9 +134,12 @@ public final class InformeFinancieroV2 {
             p.setDate(1,java.sql.Date.valueOf(f.desde));p.setDate(2,java.sql.Date.valueOf(f.hasta.plusDays(1)));
             try(ResultSet r=p.executeQuery()){while(r.next()){
                 Prestamo x=seleccion.get(prestamoPago.get(r.getLong(1)));if(x==null)continue;
-                Totales t=new Totales();t.comision=r.getBigDecimal(3);x.periodo.sumar(t);meses.get(mes(r.getDate(2))).sumar(t);
+                Totales t=new Totales();t.comision=r.getBigDecimal(3);x.periodo.sumar(t);agregarMes(porPrestamoMes,x.id,mes(r.getDate(2)),t);
             }}
         }
+        if("REVISAR".equals(f.estado))seleccion.values().removeIf(x->!x.revisar);
+        if("AL DIA".equals(f.estado))seleccion.values().removeIf(x->x.revisar);
+        for(Prestamo x:seleccion.values())porPrestamoMes.getOrDefault(x.id,Map.of()).forEach((m,t)->meses.get(m).sumar(t));
         List<Puntualidad> detalle=new ArrayList<>();
         try(PreparedStatement p=c.prepareStatement("""
             SELECT q.id_prestamo,q.numero_cuota,q.fechapago,q.montocuota,q.abonado,

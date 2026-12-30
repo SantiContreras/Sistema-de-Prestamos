@@ -223,23 +223,28 @@ public final class TemaPremiumV2 {
             Component c=r.getTableCellRendererComponent(t,v,selected,focus,row,col);
             if(selected){c.setBackground(SELECCION);}
             else if(neutro(c.getBackground()) || Color.WHITE.equals(c.getBackground()))c.setBackground(row%2==0?BLANCO:FILA);
-            if(!selected&&t.getClientProperty("prestamin.agenda.columna") instanceof Integer idx){
+            if(t.getClientProperty("prestamin.agenda.columna") instanceof Integer idx){
                 Object situacion=t.getModel().getValueAt(t.convertRowIndexToModel(row),idx);
                 Color fondo=switch(String.valueOf(situacion)){
                     case "VENCIDA"->new Color(255,230,231);
                     case "VENCE HOY"->new Color(185,215,255);
-                    case "ESTA SEMANA"->new Color(218,233,255);
+                    case "ESTA SEMANA","VENCIDA · ESTA SEMANA"->new Color(235,224,255);
                     case "ESTE MES"->new Color(233,242,255);
                     case "SALDADA"->new Color(230,246,235);
                     case "REVISAR"->new Color(255,239,204);
                     default->null;
-                };if(fondo!=null)c.setBackground(fondo);
+                };c.setBackground(fondo!=null?fondo:row%2==0?BLANCO:FILA);
+                if(c instanceof JComponent jc){
+                    jc.setBorder(selected?BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(2,col==0?3:0,2,col==t.getColumnCount()-1?2:0,new Color(46,103,203)),
+                        new EmptyBorder(0,5,0,5)):new EmptyBorder(2,8,2,7));
+                }
             }
             if(c instanceof JLabel l && l.getText()!=null){
                 String s=normal(l.getText().trim());
-                if(s.matches("pagad[ao]|finalizado|confirmado|activo|cobrad[ao]|sin mora|al dia"))l.setForeground(new Color(16,112,53));
-                else if(s.matches("vencid[ao]|anulad[ao]|moros[ao]|inactivo|rechazad[ao]"))l.setForeground(new Color(167,38,57));
-                else if(s.matches("parcial|pendiente|mora pendiente|por vencer"))l.setForeground(new Color(147,89,18));
+                if(s.matches("pagad[ao]|finalizado|vigente|confirmado|activo|cobrad[ao]|sin mora|al dia"))l.setForeground(new Color(16,112,53));
+                else if(s.matches("vencid[ao]( · esta semana)?|anulad[ao]|moros[ao]|inactivo|rechazad[ao]"))l.setForeground(new Color(167,38,57));
+                else if(s.matches("parcial|pendiente|mora pendiente|por vencer|revisar")||s.contains("revisar cierre")||s.contains("no concilia")||s.contains("por revisar")||s.contains("finalizado con deuda"))l.setForeground(new Color(147,89,18));
             }
             return c;
         }

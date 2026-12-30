@@ -7,13 +7,23 @@ import java.util.*;
 public final class ClienteDaoV2 {
     public record Cliente(int id, String nombre, String apellido, String dni,
                           String telefono, String email, String direccion, String estado,
-                          int prestamos, java.math.BigDecimal saldo) {
+                          int prestamos, java.math.BigDecimal saldo,int vigentes,int finalizados,java.math.BigDecimal mora) {
+        public Cliente(int id,String nombre,String apellido,String dni,String telefono,String email,String direccion,String estado,int prestamos,java.math.BigDecimal saldo){
+            this(id,nombre,apellido,dni,telefono,email,direccion,estado,prestamos,saldo,0,0,null);
+        }
         public String nombreCompleto() { return nombre + " " + apellido; }
     }
     public List<Cliente> buscar(String texto, String estado) throws SQLException {
+        return buscar(texto,estado,false);
+    }
+    /** Solo la pantalla de cartera necesita la mora; los buscadores simples no la recalculan. */
+    public List<Cliente> buscarCartera(String texto,String estado)throws SQLException{return buscar(texto,estado,true);}
+    private List<Cliente> buscar(String texto,String estado,boolean cartera)throws SQLException{
         String sql = """
             SELECT c.id_cliente,c.nombre,c.apellido,c.dni,c.telefono,c.email,c.direccion,c.estado,
                    COUNT(DISTINCT p.id_prestamo) AS prestamos,
+                   COUNT(DISTINCT CASE WHEN p.estado_prestamo='VIGENTE' THEN p.id_prestamo END) AS vigentes,
+                   COUNT(DISTINCT CASE WHEN p.estado_prestamo='FINALIZADO' THEN p.id_prestamo END) AS finalizados,
                    COALESCE(SUM(q.saldocuota),0) AS saldo
             FROM cliente c
             LEFT JOIN prestamo p ON p.id_cliente=c.id_cliente
@@ -28,11 +38,21 @@ public final class ClienteDaoV2 {
             """;
         List<Cliente> lista = new ArrayList<>();
         try(Connection con=ConexionV2.obtenerConexion(); PreparedStatement ps=con.prepareStatement(sql)) {
+            if(cartera){con.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);con.setAutoCommit(false);}
             String patron="%"+(texto==null?"":texto.trim().toLowerCase(Locale.ROOT))+"%";
             for(int i=1;i<=4;i++) ps.setString(i,patron);
             ps.setString(5,estado); ps.setString(6,estado);
             try(ResultSet rs=ps.executeQuery()) {
-                while(rs.next()) lista.add(new Cliente(rs.getInt("id_cliente"),n(rs,"nombre"),n(rs,"apellido"),n(rs,"dni"),n(rs,"telefono"),n(rs,"email"),n(rs,"direccion"),n(rs,"estado"),rs.getInt("prestamos"),rs.getBigDecimal("saldo")));
+                while(rs.next()) lista.add(new Cliente(rs.getInt("id_cliente"),n(rs,"nombre"),n(rs,"apellido"),n(rs,"dni"),n(rs,"telefono"),n(rs,"email"),n(rs,"direccion"),n(rs,"estado"),rs.getInt("prestamos"),rs.getBigDecimal("saldo"),rs.getInt("vigentes"),rs.getInt("finalizados"),null));
+            }
+            if(cartera){
+                Map<Integer,java.math.BigDecimal> moras=new HashMap<>();Set<Integer> desconocidas=new HashSet<>(),ids=new HashSet<>();
+                for(Cliente c:lista)ids.add(c.id());
+                if(!ids.isEmpty())for(var q:new ServicioV2.AgendaCuotasV2().consultar(con,java.time.LocalDate.now()))if(ids.contains(q.cliente)){
+                    if(q.mora==null)desconocidas.add(q.cliente);else moras.merge(q.cliente,q.mora,java.math.BigDecimal::add);
+                }
+                lista.replaceAll(c->new Cliente(c.id(),c.nombre(),c.apellido(),c.dni(),c.telefono(),c.email(),c.direccion(),c.estado(),c.prestamos(),c.saldo(),c.vigentes(),c.finalizados(),desconocidas.contains(c.id())?null:moras.getOrDefault(c.id(),java.math.BigDecimal.ZERO)));
+                con.commit();
             }
         }
         return lista;

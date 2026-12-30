@@ -165,7 +165,7 @@ public final class PanelAgendaCobrosV2 extends JPanel {
         for(Fila f:filas){
             var q=f.primeraPeriodo();
             modelo.addRow(new Object[]{q.nombre+" · #"+q.prestamo,q.vencimiento,f.cantidad(),
-                f.revisar()>0?"REVISAR":q.situacion,f.revisar()>0?null:f.importeConocido()});
+                f.revisar()>0?"REVISAR":ServicioV2.AgendaCuotasV2.situacionVisual(q.vencimiento,corte,q.situacion),f.revisar()>0?null:f.importeConocido()});
         }
         var r=AgendaOperativaV2.resumir(filas);
         resumen.setText(disponible?r.prestamos()+" préstamos · "+r.cuotas()+" cuotas | "+(r.revisar()>0?"Total conocido: ":"Total: ")+moneda.format(r.conocido()):"Sin datos confirmados");

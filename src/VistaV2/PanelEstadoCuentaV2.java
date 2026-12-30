@@ -766,7 +766,7 @@ public class PanelEstadoCuentaV2 extends JPanel {
                 moneda.format(registrada),
                 moneda.format(porDevengar),
                 moneda.format(registrada.add(porDevengar)),
-                ServicioV2.AgendaCuotasV2.situacion(c.vencimiento,java.time.LocalDate.now(),c.saldo,me==null?null:registrada.add(porDevengar)),
+                ServicioV2.AgendaCuotasV2.situacionVisual(c.vencimiento,java.time.LocalDate.now(),ServicioV2.AgendaCuotasV2.situacion(c.vencimiento,java.time.LocalDate.now(),c.saldo,me==null?null:registrada.add(porDevengar))),
                 me==null?"REVISAR":!me.habilitada?"NO APLICA":registrada.add(porDevengar).signum()>0?"PENDIENTE":"AL DÍA"
             });
 
